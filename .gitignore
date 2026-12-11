@@ -7,3 +7,11 @@
 .env
 .env.*
 !.env*.example
+
+# Server-only deploy settings and state (see docs/deploy.md)
+deploy/deploy.env
+deploy/releases/
+deploy/live/
+deploy/HOLD
+deploy/*.log
+deploy/.deploy.lock

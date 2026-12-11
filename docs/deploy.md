@@ -53,7 +53,7 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 
 ### 서버 준비 (처음 한 번)
 
-공통: `deploy/deploy.sh`를 서버의 배포 폴더(예: `~/histudy-deploy/`)에 복사하고, 같은 폴더에 `deploy.env`를 만든 뒤 `--check`가 통과하면 crontab에 등록합니다. 이 저장소에서 `deploy/`의 파일이 바뀌면 서버에 다시 복사해야 합니다(자동으로 갱신되지 않음).
+공통: `deploy/deploy.sh`를 서버의 배포 폴더(예: `~/histudy-deploy/`)에 복사하고, 같은 폴더에 `deploy.env`를 만든 뒤 `--check`가 통과하면 crontab에 등록합니다. 이 저장소에서 `deploy/`의 파일이 바뀌면 서버에 다시 복사해야 합니다(자동으로 갱신되지 않음). 서버의 사본이 저장소와 같은지는 `sha256sum deploy.sh`로 비교합니다. `deploy.env`와 서버 설정 파일(`application-*.yml`)은 저장소에 올리지 않습니다(`.gitignore`에 등록됨).
 
 `deploy.env`에서 쓰는 값:
 
@@ -103,7 +103,7 @@ RESTART=compose
 ```bash
 # deploy.env
 CHANNEL=prod
-LIVE_JAR=/home/histudy/backup/histudy-latest.jar   # 서비스 ExecStart가 실행하는 jar
+LIVE_JAR=<서비스 ExecStart가 실행하는 jar의 절대 경로>
 ```
 
 ### GitHub 설정
