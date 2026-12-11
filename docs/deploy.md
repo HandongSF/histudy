@@ -32,7 +32,8 @@ v* 태그   →           release.yml → Release "vX" 생성(최신 릴리스) 
 ```
 
 - `backend/`, `frontend/` 또는 공통 빌드 파일(`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `ci.yml`, `release.yml`)이 바뀐 `main` push만 개발 빌드를 올립니다. 검사 잡이 하나라도 실패하면 올리지 않습니다.
-- 태그는 `main`에 있는 커밋에만 붙일 수 있습니다. 다른 커밋이면 `release.yml`이 실패합니다.
+- 태그는 `main`에 있고 `CI result`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
+- Environment 변수 `VITE_CLIENT_ID`가 비어 있으면 빌드가 실패합니다(빈 값으로 빌드하면 Google 로그인이 깨지므로).
 - jar에는 비밀 값이 없습니다. 서버별 `application-<profile>.yml`은 서버에 둡니다.
 - 각 Release에는 `histudy.jar`와 `version.txt`(`<버전> <sha256>`)가 있습니다. 서버는 체크섬이 맞을 때만 배포합니다.
 
@@ -52,7 +53,19 @@ v* 태그   →           release.yml → Release "vX" 생성(최신 릴리스) 
 
 ### 서버 준비 (처음 한 번)
 
-공통: `deploy/deploy.sh`를 서버의 배포 폴더(예: `~/histudy-deploy/`)에 복사하고, 같은 폴더에 `deploy.env`를 만든 뒤 `--check`가 통과하면 crontab에 등록합니다.
+공통: `deploy/deploy.sh`를 서버의 배포 폴더(예: `~/histudy-deploy/`)에 복사하고, 같은 폴더에 `deploy.env`를 만든 뒤 `--check`가 통과하면 crontab에 등록합니다. 이 저장소에서 `deploy/`의 파일이 바뀌면 서버에 다시 복사해야 합니다(자동으로 갱신되지 않음).
+
+`deploy.env`에서 쓰는 값:
+
+| 이름 | 기본값 | 설명 |
+|---|---|---|
+| `CHANNEL` | (필수) | `dev` 또는 `prod`. 어느 Release를 가져갈지 |
+| `RESTART` | `systemd` | `systemd`(운영) 또는 `compose`(개발) |
+| `LIVE_JAR` | (systemd에서 필수) | 서비스 `ExecStart`가 실행하는 jar 경로 |
+| `HEALTH_URL` | `http://localhost:${HOST_PORT:-8080}/` | 재시작 후 확인할 주소 |
+| `SERVICE`, `PROFILE`, `COMPOSE_FILE` | `histudy`, `CHANNEL`과 같음, `./compose.dev.yml` | 서비스 이름, 확인할 Spring 프로필, compose 파일 |
+
+`deploy.env`의 값은 `docker compose`에도 그대로 전달되므로, 개발 서버의 `ACTIVE_PROFILE`, `HOST_PORT`, `CONFIG_PATH`, `ROOT_LOG_LEVEL` 등도 여기에 적습니다.
 
 ```bash
 crontab -e
@@ -67,7 +80,25 @@ CHANNEL=dev
 RESTART=compose
 ```
 
-**운영 서버** (systemd, sudo 없음): 서비스 프로세스를 종료하면 systemd가 다시 띄우는 방식으로 재시작합니다. 그래서 서비스가 배포 계정으로 실행되고(`User=`), `Restart=always`(또는 `on-failure`)여야 합니다. `--check`가 이를 확인합니다. 설정 파일은 서비스 실행 폴더(`WorkingDirectory`)의 `config/application-prod.yml`에 둡니다(Spring Boot가 자동으로 읽음). 이 파일이 없으면 기본값인 H2 메모리 DB로 떠 버리므로 `--check`가 배포를 막습니다.
+- 컨테이너는 기존 이미지의 `app` 사용자와 같은 uid 999로 실행되어 기존 볼륨 파일을 씁니다. 전환 전에 `docker run --rm --entrypoint id histudy-be:latest app`으로 uid가 999인지 확인합니다. 다르면 `compose.dev.yml`의 `user:`를 맞춥니다.
+- 첫 `--poll`은 실행 중인 기존 컨테이너에서 jar(`/webapp/app.jar`)를 꺼내 `initial`로 보관한 뒤 컨테이너를 교체합니다. 그래서 첫 배포가 실패해도 기존 버전으로 돌아갑니다. 전환은 crontab 등록 전에 `--poll`을 손으로 한 번 실행해 확인합니다.
+- 기존 컨테이너가 없는 새 서버는 되돌릴 대상이 없어 배포를 거부합니다. Release의 jar를 먼저 `live/`에 받아 두면 그것을 `initial`로 씁니다.
+
+  ```bash
+  mkdir -p live && curl -fL -o live/histudy.jar https://github.com/HandongSF/histudy/releases/download/dev/histudy.jar && chmod 644 live/histudy.jar
+  ```
+
+**운영 서버** (systemd, sudo 없음): 서비스 프로세스를 종료하면 systemd가 다시 띄우는 방식으로 재시작합니다. `--check`가 아래 조건을 모두 확인하고, 하나라도 어긋나면 배포하지 않습니다. 유닛 수정이 필요하면 관리자에게 한 번 요청합니다.
+
+| 조건 | 이유 |
+|---|---|
+| `User=`가 배포 계정 | 자기 프로세스만 종료할 수 있음 |
+| `Restart=always` | 종료 후 다시 뜨게. `on-failure`도 동작하지만 강제 종료(`SIGKILL`)라 처리 중인 요청이 끊깁니다 |
+| `RestartSec=` 3초 이상 (예: 5) | 기본값(100ms)이면 바로 죽는 jar를 10초 안에 5번 되살리다 systemd가 포기하고, sudo 없이는 다시 켤 수 없습니다 |
+| `ExecStart`가 `LIVE_JAR`를 실행하고 `--spring.profiles.active=prod`(또는 `Environment=SPRING_PROFILES_ACTIVE=prod`) | 프로필이 꺼져 있으면 운영 설정을 읽지 않습니다 |
+| `WorkingDirectory`에 `config/application-prod.yml` 존재 | CI jar에는 설정이 없어 Spring Boot가 실행 폴더의 `config/`에서 읽습니다. 없으면 기본값인 H2 메모리 DB로 '정상 기동'해 버립니다 |
+
+서비스가 멈춰 있으면(`MainPID` 없음) jar를 바꾸지 않고 멈춥니다.
 
 ```bash
 # deploy.env
