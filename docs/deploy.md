@@ -24,11 +24,11 @@ Vite가 빌드 시점에 번들에 넣는 값입니다. 브라우저에 그대�
 
 ## 서버 배포
 
-push하면 개발 서버에, `v*` 태그를 붙이면 운영 서버에 배포됩니다. CI는 jar를 GitHub Release에 올리기만 하고, 각 서버가 사용자 crontab으로 새 버전을 가져가 바꿔 끼웁니다(`deploy/deploy.sh`). 외부에서 서버로 들어가는 접속, self-hosted runner, sudo가 모두 필요 없습니다.
+push하면 개발 서버에, `vX.Y.Z` 태그(예: `v1.4.0`)를 붙이면 운영 서버에 배포됩니다. `v1.4.0-rc1`, `vtest`처럼 형식이 다른 태그는 아무것도 하지 않습니다. CI는 jar를 GitHub Release에 올리기만 하고, 각 서버가 사용자 crontab으로 새 버전을 가져가 바꿔 끼웁니다(`deploy/deploy.sh`). 외부에서 서버로 들어가는 접속, self-hosted runner, sudo가 모두 필요 없습니다.
 
 ```
 main push → CI 검사 → release.yml → Release "dev"(프리릴리스)의 jar 교체 → 개발 서버가 2분 안에 가져감
-v* 태그   →           release.yml → Release "vX" 생성(최신 릴리스)     → 운영 서버가 2분 안에 가져감
+vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리스) → 운영 서버가 2분 안에 가져감
 ```
 
 - `backend/`, `frontend/` 또는 공통 빌드 파일(`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `ci.yml`, `release.yml`)이 바뀐 `main` push만 개발 빌드를 올립니다. 검사 잡이 하나라도 실패하면 올리지 않습니다.
