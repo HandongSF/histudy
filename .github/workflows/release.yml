@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  checks: read
 
 jobs:
   release:
@@ -36,12 +37,20 @@ jobs:
 
       - name: Resolve release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            # Only commits that went through CI on main are released to prod.
+            # Only commits on main whose CI passed are released to prod. The jar build
+            # itself runs no tests, so this check is what keeps untested code out.
             if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
               echo "::error::$GITHUB_REF_NAME does not point to a commit on main"; exit 1
+            fi
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=CI%20result" \
+              --jq '[.check_runs[].conclusion] | any(. == "success")')
+            if [ "$passed" != true ]; then
+              echo "::error::CI result has not passed on $GITHUB_SHA. Wait for CI on main, then re-run this workflow."; exit 1
             fi
             { echo "RELEASE=$GITHUB_REF_NAME"; echo "VERSION=$GITHUB_REF_NAME"; } >> "$GITHUB_ENV"
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
@@ -60,6 +69,8 @@ jobs:
           VITE_CLIENT_ID: ${{ vars.VITE_CLIENT_ID }}
         run: |
           set -euo pipefail
+          # Empty when the Environment variable is missing; that build would break Google login.
+          : "${VITE_CLIENT_ID:?set VITE_CLIENT_ID in the Environment variables}"
           docker build --target builder \
             --build-arg VITE_BACK_FILE_BASE_URL --build-arg VITE_CLIENT_ID -t histudy-builder .
           id=$(docker create histudy-builder)
@@ -86,5 +97,5 @@ jobs:
             gh release upload dev out/version.txt --clobber
           else
             gh release create "$RELEASE" out/histudy.jar out/version.txt \
-              --verify-tag --title "$RELEASE" --generate-notes
+              --verify-tag --latest --title "$RELEASE" --generate-notes
           fi

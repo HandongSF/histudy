@@ -182,5 +182,5 @@ jobs:
       (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
     permissions:
       contents: write
+      checks: read
     uses: ./.github/workflows/release.yml
-    secrets: inherit
