@@ -1,0 +1,90 @@
+name: Release
+
+# Builds the jar (frontend bundled into the backend) and publishes it as a GitHub
+# Release. Servers pick it up themselves with deploy/deploy.sh --poll, so nothing
+# connects into the on-premise network and no self-hosted runner is needed.
+#
+# - main push: called from ci.yml after checks pass. Overwrites the assets of the
+#   rolling prerelease "dev", which the dev server polls.
+# - v* tag on a main commit: creates release "vX", which the prod server polls as
+#   the latest release (prereleases are never "latest").
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish jar
+    runs-on: ubuntu-latest
+    # VITE_* values differ per server, so each environment gets its own build.
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || 'dev' }}
+    timeout-minutes: 30
+    concurrency:
+      # Never cancel mid-upload; the next run overwrites the dev assets anyway.
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # Only commits that went through CI on main are released to prod.
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::$GITHUB_REF_NAME does not point to a commit on main"; exit 1
+            fi
+            { echo "RELEASE=$GITHUB_REF_NAME"; echo "VERSION=$GITHUB_REF_NAME"; } >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            { echo "RELEASE=dev"; echo "VERSION=${GITHUB_SHA:0:7}"; } >> "$GITHUB_ENV"
+          else
+            echo "::error::run on main or push a v* tag"; exit 1
+          fi
+
+      # Same build as the image (Dockerfile "builder" stage). VITE_PUBLIC_URL and
+      # VITE_BACK_BASE_URL stay empty: the bundle is served from "/" on the same origin.
+      # The jar holds no secrets; servers provide application-<profile>.yml outside it.
+      - name: Build jar
+        shell: bash
+        env:
+          VITE_BACK_FILE_BASE_URL: ${{ vars.VITE_BACK_FILE_BASE_URL }}
+          VITE_CLIENT_ID: ${{ vars.VITE_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          docker build --target builder \
+            --build-arg VITE_BACK_FILE_BASE_URL --build-arg VITE_CLIENT_ID -t histudy-builder .
+          id=$(docker create histudy-builder)
+          mkdir -p out && docker cp "$id:/project/build/libs/." out/ && docker rm "$id"
+          jars=(out/*.jar)
+          [ "${#jars[@]}" -eq 1 ] || { echo "::error::expected one jar: ${jars[*]}"; exit 1; }
+          mv "${jars[0]}" out/histudy.jar
+          # Servers read this first and verify the jar against the checksum.
+          echo "$VERSION $(sha256sum out/histudy.jar | cut -d' ' -f1)" > out/version.txt
+          cat out/version.txt
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE" = dev ]; then
+            gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease \
+              --target "$GITHUB_SHA" --title "Dev build" \
+              --notes "Latest main build for the dev server. The commit is in version.txt, not the tag."
+            # jar first: a server that reads the new version.txt early fails the checksum and retries.
+            gh release upload dev out/histudy.jar --clobber
+            gh release upload dev out/version.txt --clobber
+          else
+            gh release create "$RELEASE" out/histudy.jar out/version.txt \
+              --verify-tag --title "$RELEASE" --generate-notes
+          fi
