@@ -20,6 +20,7 @@ jobs:
     outputs:
       backend: ${{ steps.diff.outputs.backend }}
       frontend: ${{ steps.diff.outputs.frontend }}
+      deploy: ${{ steps.diff.outputs.deploy }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,23 +36,27 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          emit() { echo "backend=$1" >> "$GITHUB_OUTPUT"; echo "frontend=$2" >> "$GITHUB_OUTPUT"; echo "backend=$1 frontend=$2"; }
+          emit() {
+            { echo "backend=$1"; echo "frontend=$2"; echo "deploy=$3"; } >> "$GITHUB_OUTPUT"
+            echo "backend=$1 frontend=$2 deploy=$3"
+          }
 
           # Manual runs, new branches and unknown bases check everything.
           if [ "$EVENT_NAME" = workflow_dispatch ] || [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            emit true true; exit 0
+            emit true true true; exit 0
           fi
 
           files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
           # Files that affect the bundled build of both areas.
           if grep -qE '^(Dockerfile|docker-compose\.yml|\.dockerignore|\.github/workflows/(ci|release)\.yml)$' <<<"$files"; then
-            emit true true; exit 0
+            emit true true true; exit 0
           fi
 
-          backend=false; frontend=false
+          backend=false; frontend=false; deploy=false
           if grep -q '^backend/' <<<"$files"; then backend=true; fi
           if grep -q '^frontend/' <<<"$files"; then frontend=true; fi
-          emit "$backend" "$frontend"
+          if grep -q '^deploy/' <<<"$files"; then deploy=true; fi
+          emit "$backend" "$frontend" "$deploy"
 
   backend:
     name: Backend test
@@ -109,6 +114,22 @@ jobs:
           VITE_PUBLIC_URL: ""
         run: pnpm build
 
+  deploy:
+    name: Deploy script check
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint deploy.sh
+        run: shellcheck -S warning deploy/deploy.sh
+
+      - name: Validate compose.dev.yml
+        run: docker compose -f deploy/compose.dev.yml config -q
+
   e2e:
     name: Frontend E2E
     needs: [changes, frontend]
@@ -159,7 +180,7 @@ jobs:
     name: CI result
     # Always reports a status so it can be used as the single required check.
     if: always()
-    needs: [changes, backend, frontend, e2e]
+    needs: [changes, backend, frontend, deploy, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed

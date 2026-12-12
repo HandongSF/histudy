@@ -1,6 +1,6 @@
 ---
 name: verify
-description: 변경된 영역(backend/frontend)을 감지해 해당 영역의 테스트와 빌드를 실행합니다. 커밋이나 PR 전에 변경을 검증할 때 사용합니다.
+description: 변경된 영역(backend/frontend/deploy)을 감지해 해당 영역의 테스트와 빌드를 실행합니다. 커밋이나 PR 전에 변경을 검증할 때 사용합니다.
 ---
 
 # 영역별 검증
@@ -8,11 +8,12 @@ description: 변경된 영역(backend/frontend)을 감지해 해당 영역의 �
 ## 절차
 
 1. 변경 영역을 정합니다: `git diff --name-only <base>...HEAD`와 `git status --short`를 합쳐 봅니다.
-   - `backend/`로 시작하면 백엔드, `frontend/`로 시작하면 프런트엔드입니다.
-   - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`이 바뀌었으면 두 영역 모두입니다(`ci.yml`의 `changes` 잡과 같은 규칙).
+   - `backend/`로 시작하면 백엔드, `frontend/`로 시작하면 프런트엔드, `deploy/`로 시작하면 배포 스크립트입니다.
+   - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`이 바뀌었으면 모든 영역입니다(`ci.yml`의 `changes` 잡과 같은 규칙).
 2. 해당 영역만 실행합니다.
    - 백엔드: `cd backend && ./gradlew clean test`
    - 프런트엔드: `cd frontend && pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && VITE_PUBLIC_URL= pnpm build`
+   - 배포 스크립트(루트에서): `shellcheck -S warning deploy/deploy.sh && docker compose -f deploy/compose.dev.yml config -q`. `shellcheck`나 `docker`가 없으면 설치하거나 건너뛰었다고 적습니다.
 3. E2E는 `.env.test`가 있을 때만 `pnpm exec playwright install chromium`으로 브라우저를 준비한 뒤 `pnpm test`로 실행하고, 없으면 건너뛰었다고 적습니다.
 
 ## 결과
