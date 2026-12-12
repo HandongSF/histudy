@@ -288,7 +288,7 @@ class TeamControllerTest {
         new MockMultipartFile("image", "test.jpg", "image/jpeg", "test image content".getBytes());
 
     String imagePath = "/path/to/image.jpg";
-    when(imageService.getImagePaths(anyString(), any(), any(Optional.class))).thenReturn(imagePath);
+    when(imageService.getImagePaths(anyString(), any(), any())).thenReturn(imagePath);
 
     mockMvc
         .perform(multipart("/api/team/reports/image").file(image).requestAttr("claims", claims))
@@ -305,7 +305,7 @@ class TeamControllerTest {
         new MockMultipartFile("image", "test.jpg", "image/jpeg", "test image content".getBytes());
 
     String imagePath = "/path/to/image.jpg";
-    when(imageService.getImagePaths(anyString(), any(), any(Optional.class))).thenReturn(imagePath);
+    when(imageService.getImagePaths(anyString(), any(), any())).thenReturn(imagePath);
 
     mockMvc
         .perform(multipart("/api/team/reports/1/image").file(image).requestAttr("claims", claims))
@@ -321,12 +321,12 @@ class TeamControllerTest {
     MockMultipartFile image =
         new MockMultipartFile("image", "test.jpg", "image/jpeg", "test image content".getBytes());
 
-    when(imageService.getImagePaths(anyString(), any(), any(Optional.class)))
+    when(imageService.getImagePaths(anyString(), any(), any()))
         .thenThrow(new MaxUploadSizeExceededException(5 * 1024 * 1024));
 
     mockMvc
         .perform(multipart("/api/team/reports/image").file(image).requestAttr("claims", claims))
-        .andExpect(status().isPayloadTooLarge())
+        .andExpect(status().is(413))
         .andExpect(content().contentType("application/json"))
         .andExpect(jsonPath("$.code").value(413))
         .andExpect(jsonPath("$.error").value("Payload Too Large"))
