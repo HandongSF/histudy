@@ -54,7 +54,18 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 
 ### 서버 준비 (처음 한 번)
 
-공통: `deploy/deploy.sh`를 서버의 배포 폴더(예: `~/histudy-deploy/`)에 복사하고, 같은 폴더에 `deploy.env`를 만든 뒤 `--check`가 통과하면 crontab에 등록합니다. 이 저장소에서 `deploy/`의 파일이 바뀌면 서버에 다시 복사해야 합니다(자동으로 갱신되지 않음). 서버의 사본이 저장소와 같은지는 `sha256sum deploy.sh`로 비교합니다. `deploy.env`와 서버 설정 파일(`application-*.yml`)은 저장소에 올리지 않습니다(`.gitignore`에 등록됨).
+공통: 서버에 **배포 전용 clone**을 두고 그 안의 `deploy/`에서 실행합니다. 개발 작업용 checkout과 같이 쓰지 않습니다. 브랜치 전환이나 수정이 1분마다 도는 배포에 바로 반영되고, `git clean`·`git stash -u`가 실행 중인 jar와 롤백용 jar를 지울 수 있기 때문입니다.
+
+```bash
+git clone https://github.com/HandongSF/histudy.git ~/histudy-deploy
+cd ~/histudy-deploy/deploy
+vi deploy.env          # 아래 표 참고
+./deploy.sh --check
+```
+
+- 이 폴더에서는 `git pull` 외의 git 작업을 하지 않습니다. `deploy.env`, `releases/`, `live/` 등은 `.gitignore`에 등록되어 있어 pull에 영향을 받지 않습니다.
+- 스크립트는 자동으로 갱신되지 않습니다. `deploy/`가 바뀌면 `git fetch && git log HEAD..origin/main -- deploy/`로 변경을 확인한 뒤 `git pull`합니다. 지금 어느 버전으로 도는지는 `git log -1`로 봅니다.
+- `deploy.env`와 서버 설정 파일(`application-*.yml`)은 저장소에 올리지 않습니다.
 
 `deploy.env`에서 쓰는 값:
 
@@ -72,10 +83,12 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 
 ```bash
 crontab -e
-*/2 * * * * $HOME/histudy-deploy/deploy.sh --poll >> $HOME/histudy-deploy/deploy.log 2>&1
+* * * * * $HOME/histudy-deploy/deploy/deploy.sh --poll >> $HOME/histudy-deploy/deploy/deploy.log 2>&1
 ```
 
-**개발 서버** (Docker): `deploy/compose.dev.yml`도 같은 폴더에 복사합니다. 기존 컨테이너와 볼륨(`histudy-be_*`)을 그대로 이어받고, 설정은 지금처럼 `/etc/histudy-be/`를 마운트합니다.
+개발 서버는 매분, 운영 서버는 배포 시간대에만(예: `*/5 3-5 * * *`, 서버 시간대 기준) 실행합니다. 급한 운영 배포는 `--poll`을 직접 실행합니다.
+
+**개발 서버** (Docker): 같은 폴더의 `compose.dev.yml`로 컨테이너를 띄웁니다. 기존 컨테이너와 볼륨(`histudy-be_*`)을 그대로 이어받고, 설정은 지금처럼 `/etc/histudy-be/`를 마운트합니다.
 
 ```bash
 # deploy.env
@@ -88,7 +101,7 @@ RESTART=compose
 - 기존 컨테이너가 없는 새 서버는 되돌릴 대상이 없어 배포를 거부합니다. Release의 jar를 먼저 `live/`에 받아 두면 그것을 `initial`로 씁니다.
 
   ```bash
-  cd ~/histudy-deploy && mkdir -p live && curl -fL -o live/histudy.jar https://github.com/HandongSF/histudy/releases/download/dev/histudy.jar && chmod 644 live/histudy.jar
+  cd ~/histudy-deploy/deploy && mkdir -p live && curl -fL -o live/histudy.jar https://github.com/HandongSF/histudy/releases/download/dev/histudy.jar && chmod 644 live/histudy.jar
   ```
 
 **운영 서버** (systemd, sudo 없음): 서비스 프로세스를 종료하면 systemd가 다시 띄우는 방식으로 재시작합니다. `--check`가 아래 조건을 모두 확인하고, 하나라도 어긋나면 배포하지 않습니다. 유닛 수정이 필요하면 관리자에게 한 번 요청합니다.
