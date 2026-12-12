@@ -62,7 +62,9 @@ check() {
       always) sig=TERM ;;
       # Java는 SIGTERM을 받으면 정리한 뒤 종료 코드 143으로 끝나고, on-failure는 0이 아닌 코드면 다시 띄운다.
       # 143을 정상 종료로 등록한 유닛(SuccessExitStatus)에서는 다시 뜨지 않으므로 그때만 강제 종료한다.
-      on-failure) if [[ " $(prop SuccessExitStatus) " == *" 143 "* ]]; then sig=KILL; else sig=TERM; fi ;;
+      # MainPID가 java가 아니면(exec 없이 셸이 java를 띄움) 셸이 SIGTERM에 신호로 죽어 다시 뜨지 않으므로 역시 강제 종료한다.
+      on-failure) if [[ " $(prop SuccessExitStatus) " == *" 143 "* ]] \
+                    || [ "$(cat "/proc/$(prop MainPID)/comm" 2>/dev/null)" != java ]; then sig=KILL; else sig=TERM; fi ;;
       on-abnormal) sig=KILL ;;   # 종료 코드가 아니라 신호로 죽을 때만 다시 띄움
       *) die "Restart=$restart 라 종료 후 다시 뜨지 않음 (관리자에게 Restart=always 요청)" ;;
     esac
