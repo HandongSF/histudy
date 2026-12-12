@@ -60,10 +60,13 @@ check() {
       || die "서비스 실행 계정이 '${user:-root}'라 $(id -un)이 종료할 수 없음"
     case $restart in
       always) sig=TERM ;;
-      on-failure|on-abnormal) sig=KILL ;;   # 정상 종료(TERM)는 재기동하지 않으므로 KILL
+      # Java는 SIGTERM을 받으면 정리한 뒤 종료 코드 143으로 끝나고, on-failure는 0이 아닌 코드면 다시 띄운다.
+      # 143을 정상 종료로 등록한 유닛(SuccessExitStatus)에서는 다시 뜨지 않으므로 그때만 강제 종료한다.
+      on-failure) if [[ " $(prop SuccessExitStatus) " == *" 143 "* ]]; then sig=KILL; else sig=TERM; fi ;;
+      on-abnormal) sig=KILL ;;   # 종료 코드가 아니라 신호로 죽을 때만 다시 띄움
       *) die "Restart=$restart 라 종료 후 다시 뜨지 않음 (관리자에게 Restart=always 요청)" ;;
     esac
-    grep -qF "$LIVE_JAR" <<<"$exec" || die "ExecStart가 $LIVE_JAR 를 쓰지 않음: $exec"
+    check_jar "$exec"
     profiles=$(active_profiles "$exec" "$env")
     [[ ",$profiles," == *",$PROFILE,"* ]] \
       || die "서비스가 켜는 프로필이 '${profiles:-(없음)}'라 $PROFILE 이 아님 (ExecStart의 --spring.profiles.active 또는 Environment 확인)"
@@ -77,6 +80,22 @@ check() {
   else
     die "RESTART는 systemd 또는 compose"
   fi
+}
+
+# ExecStart가 LIVE_JAR를 실행하는지 본다. 경로를 패턴(예: histudy-*.jar)으로 적은 유닛은 시작할 때
+# 셸이 맞는 파일을 고르므로, 패턴에 맞는 파일이 LIVE_JAR 하나뿐이어야 한다(둘 이상이면 엉뚱한 jar가 뜬다).
+check_jar() {
+  local tok pat='' f
+  # 한 줄씩 읽어야 패턴(*)이 비교 전에 실제 파일 이름으로 펼쳐지지 않는다.
+  while read -r tok; do
+    # shellcheck disable=SC2053  # tok는 패턴으로 비교한다
+    if [[ $LIVE_JAR == $tok ]]; then pat=$tok; break; fi
+  done < <(grep -oE '[^ ;=()]+\.jar' <<<"$1")
+  [ -n "$pat" ] || die "ExecStart가 $LIVE_JAR 를 실행하지 않음: $1"
+  [ -f "$LIVE_JAR" ] || die "$LIVE_JAR 가 없음 (처음이면 지금 실행 중인 jar의 이름을 이것으로 바꿀 것)"
+  for f in $pat; do
+    [ "$f" = "$LIVE_JAR" ] || die "$pat 에 맞는 파일이 $LIVE_JAR 말고도 있음: $f (지우거나 옮길 것)"
+  done
 }
 
 restart_and_check() {
@@ -188,7 +207,7 @@ fi
 rm -f "$releases"/.download.*   # 중단된 다운로드 정리
 check
 case $1 in
-  --check) log "점검 통과 (CHANNEL=$CHANNEL RESTART=$RESTART 현재=$(current))"; exit 0 ;;
+  --check) log "점검 통과 (CHANNEL=$CHANNEL RESTART=$RESTART 현재=$(current)${sig:+ 재시작 신호=SIG$sig})"; exit 0 ;;
   --poll) [ ! -f "$hold" ] || exit 0 ;;
   --resume) rm -f "$hold"; log "자동 배포 보류 해제" ;;
 esac
