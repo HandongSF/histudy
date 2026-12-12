@@ -76,7 +76,6 @@ public class CourseService {
             .findByUserAndTerm(user, currentTerm)
             .orElseThrow(StudyGroupNotFoundException::new);
 
-    studyGroupRepository.findByUserAndTerm(user, currentTerm).orElseThrow();
     List<Course> courses = studyGroup.getCourses().stream().map(GroupCourse::getCourse).toList();
 
     return courses.stream().map(CourseDto.CourseInfo::new).toList();
