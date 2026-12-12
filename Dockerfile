@@ -19,6 +19,8 @@ ARG VITE_BACK_BASE_URL
 ARG VITE_BACK_FILE_BASE_URL
 ARG VITE_CLOUD_FRONT_BASE_URL
 ARG VITE_CLIENT_ID
+# Release version shown in the footer (latest vX.Y.Z tag, plus commits after it); "dev" when unset.
+ARG VITE_APP_VERSION
 
 RUN pnpm build
 
