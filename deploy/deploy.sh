@@ -111,8 +111,9 @@ fetch() {
   local url=$1 sum tmp res code
   res=$(curl -sSL --max-time 30 -w '\n%{http_code}' "$url/version.txt") || die "version.txt를 받지 못함: $url"
   code=${res##*$'\n'}
-  if [ "$code" = 404 ] && [ "$url" = "$(latest_url)" ]; then
+  if [ "$code" = 404 ] && [ "$url" = "$(latest_url)" ] && ! release_exists; then
     # 이 채널의 첫 릴리스(운영은 첫 vX.Y.Z) 전. crontab 로그를 2분마다 채우지 않게 poll은 조용히 끝낸다.
+    # 릴리스는 있는데 파일만 없으면(UI에서 직접 만든 릴리스 등) 아래에서 오류로 남긴다.
     [ "$mode" = --poll ] && exit 0
     die "아직 $CHANNEL 릴리스가 없음: $url"
   fi
@@ -126,6 +127,19 @@ fetch() {
   fi
   chmod 644 "$tmp" && mv "$tmp" "$releases/$ver.jar"
   log "받음: $ver"
+}
+
+# 이 채널이 가져갈 릴리스가 GitHub에 있는지. 확인하지 못하면(네트워크 등) 있다고 보고 오류를 남기게 한다.
+release_exists() {
+  local res
+  if [ "$CHANNEL" = prod ]; then
+    # 최신 릴리스가 있으면 /releases/tag/<버전>으로, 없으면 /releases로 넘어간다.
+    res=$(curl -sS -o /dev/null --max-time 30 -w '%{redirect_url}' "$releases_url/latest") || return 0
+    [[ $res == */releases/tag/* ]]
+  else
+    res=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "$releases_url/tag/dev") || return 0
+    [ "$res" != 404 ]
+  fi
 }
 
 latest_url() { [ "$CHANNEL" = prod ] && echo "$releases_url/latest/download" || echo "$releases_url/download/dev"; }
