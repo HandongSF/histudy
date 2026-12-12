@@ -16,7 +16,7 @@ Vite가 빌드 시점에 번들에 넣는 값입니다. 브라우저에 그대�
 |---|---|---|
 | `VITE_PUBLIC_URL` | | 정적 자원 기준 경로. 통합 이미지는 루트(`/`)에서 서빙하므로 **빈 값**을 씁니다(기본값). `http://...` 같은 URL을 넣으면 자원 경로가 깨집니다 |
 | `VITE_BACK_BASE_URL` | | 백엔드 API 기준 URL. 통합 이미지는 같은 출처에서 API를 서빙하므로 **빈 값**(상대 경로 `/api/...`)을 씁니다. `http://localhost:8080`은 사용자 브라우저의 localhost를 가리키므로 원격 접속에서 실패합니다 |
-| `VITE_BACK_FILE_BASE_URL` | | 업로드 파일 기준 URL |
+| `VITE_BACK_FILE_BASE_URL` | | 업로드 파일 기준 경로. 프런트를 다른 주소에서 서빙할 때(`VITE_PUBLIC_URL`이 있을 때)만 이미지 주소에 백엔드 주소를 붙이는 데 쓰이고, 통합 이미지에서는 쓰이지 않습니다 |
 | `VITE_CLOUD_FRONT_BASE_URL` | | CDN 기준 URL |
 | `VITE_CLIENT_ID` | | Google 로그인 클라이언트 ID |
 
@@ -104,14 +104,14 @@ RESTART=compose
   cd ~/histudy-deploy/deploy && mkdir -p live && curl -fL -o live/histudy.jar https://github.com/HandongSF/histudy/releases/download/dev/histudy.jar && chmod 644 live/histudy.jar
   ```
 
-**운영 서버** (systemd, sudo 없음): 서비스 프로세스를 종료하면 systemd가 다시 띄우는 방식으로 재시작합니다. `--check`가 아래 조건을 모두 확인하고, 하나라도 어긋나면 배포하지 않습니다. 유닛 수정이 필요하면 관리자에게 한 번 요청합니다.
+**운영 서버** (systemd, sudo 없음): 서비스 프로세스를 종료하면 systemd가 다시 띄우는 방식으로 재시작합니다. 유닛은 바꿀 수 없다고 보고 배포를 유닛에 맞춥니다. `--check`가 아래 조건을 모두 확인하고, 하나라도 어긋나면 배포하지 않습니다.
 
 | 조건 | 이유 |
 |---|---|
 | `User=`가 배포 계정 | 자기 프로세스만 종료할 수 있음 |
-| `Restart=always` | 종료 후 다시 뜨게. `on-failure`도 동작하지만 강제 종료(`SIGKILL`)라 처리 중인 요청이 끊깁니다 |
+| `Restart=always` 또는 `on-failure` | 종료 후 다시 뜨게. 둘 다 `SIGTERM`으로 정상 종료합니다. Java는 `SIGTERM`에 종료 코드 143으로 끝나 `on-failure`도 다시 띄우기 때문입니다. 유닛이 `SuccessExitStatus=143`이거나 `on-abnormal`이면, 또는 `on-failure`인데 `MainPID`가 java가 아니면(셸이 `exec` 없이 java를 띄움) `SIGKILL`을 씁니다. `--check`가 어느 신호를 쓰는지 보여 줍니다 |
 | `RestartSec=` 3초 이상 (예: 5) | 기본값(100ms)이면 바로 죽는 jar를 10초 안에 5번 되살리다 systemd가 포기하고, sudo 없이는 다시 켤 수 없습니다 |
-| `ExecStart`가 `LIVE_JAR`를 실행하고 `--spring.profiles.active=prod`(또는 `-Dspring.profiles.active=prod`, `Environment=SPRING_PROFILES_ACTIVE=prod`) | 프로필이 꺼져 있으면 운영 설정을 읽지 않습니다. 여러 곳에 있으면 Spring과 같은 순서(`--` 인자 > `-D` > 환경 변수)로 실제 값을 판단하고, 목록에 `prod`가 정확히 있어야 합니다 |
+| `ExecStart`가 `LIVE_JAR`를 실행(경로 그대로, 또는 `histudy-*.jar` 같은 패턴에 맞는 파일이 `LIVE_JAR` 하나뿐)하고 `--spring.profiles.active=prod`(또는 `-Dspring.profiles.active=prod`, `Environment=SPRING_PROFILES_ACTIVE=prod`) | 프로필이 꺼져 있으면 운영 설정을 읽지 않습니다. 여러 곳에 있으면 Spring과 같은 순서(`--` 인자 > `-D` > 환경 변수)로 실제 값을 판단하고, 목록에 `prod`가 정확히 있어야 합니다 |
 | `WorkingDirectory`에 `config/application-prod.yml` 존재 | CI jar에는 설정이 없어 Spring Boot가 실행 폴더의 `config/`에서 읽습니다. 없으면 기본값인 H2 메모리 DB로 '정상 기동'해 버립니다 |
 
 서비스가 멈춰 있으면(`MainPID` 없음) jar를 바꾸지 않고 멈춥니다.
@@ -122,11 +122,22 @@ CHANNEL=prod
 LIVE_JAR=<서비스 ExecStart가 실행하는 jar의 절대 경로>
 ```
 
+`ExecStart`가 jar를 패턴으로 고르는 유닛(예: `exec java -jar $(ls <폴더>/histudy-*.jar)`)은 시작할 때 그 패턴에 맞는 파일을 실행합니다. 파일 이름을 하나로 고정해 두고 `deploy.sh`가 그 파일만 바꿔 끼우게 합니다.
+
+```bash
+# 처음 한 번: 지금 실행 중인 jar의 이름을 고정 이름으로 바꿈 (실행 중이어도 안전)
+cd <폴더> && ls histudy-*.jar && mv histudy-<지금 버전>.jar histudy-live.jar
+# deploy.env: LIVE_JAR=<폴더>/histudy-live.jar
+```
+
+- 서버에서 직접 빌드하던 예전 배포 스크립트는 전환 전에 실행할 수 없게 옮겨 둡니다(`mv <스크립트> <스크립트>.disabled`). 그 스크립트의 `gradlew clean`이 `build/libs`를 지우면 다음 재시작 때 실행할 jar가 없어 서비스가 뜨지 않습니다.
+- `WorkingDirectory`의 `config/application-prod.yml`에 `server.shutdown: graceful`을 넣으면 재시작할 때 처리 중인 요청을 마무리하고 종료합니다.
+
 ### GitHub 설정
 
 | 종류 | 이름 | 비고 |
 |---|---|---|
-| Environment `dev`, `prod` variables | `VITE_CLIENT_ID`, `VITE_BACK_FILE_BASE_URL`(이미지 경로를 쓰는 경우) | 브라우저에 노출되는 공개 값. `VITE_PUBLIC_URL`, `VITE_BACK_BASE_URL`은 빈 값이어야 하므로 넘기지 않습니다 |
+| Environment `dev`, `prod` variables | `VITE_CLIENT_ID`, `VITE_BACK_FILE_BASE_URL`(선택, 통합 배포에서는 쓰이지 않음) | 브라우저에 노출되는 공개 값. `VITE_PUBLIC_URL`, `VITE_BACK_BASE_URL`은 빈 값이어야 하므로 넘기지 않습니다 |
 | Environment `prod` (선택) | Required reviewers | 태그 push 후 승인해야 운영 빌드가 올라갑니다 |
 
 ### 로컬에서 통합 이미지·jar 만들기
