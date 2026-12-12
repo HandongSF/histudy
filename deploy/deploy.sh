@@ -73,8 +73,11 @@ restart_and_check() {
     docker compose -f "$COMPOSE_FILE" up -d --force-recreate || return 1
   else
     old=$(prop MainPID)
-    [ "$old" != 0 ] || return 1
-    kill -"$sig" "$old" || return 1
+    if [ "$old" != 0 ]; then
+      kill -"$sig" "$old" || return 1
+    elif [ "$(prop ActiveState)" != activating ]; then
+      return 1   # 멈춰 있고 재시작 예정도 없음
+    fi           # activating: 직전 jar가 죽어 systemd가 RestartSec 뒤 다시 띄우는 중이니 그대로 기다린다
   fi
   for _ in $(seq 60); do          # 최대 약 3분
     sleep 3
@@ -119,11 +122,12 @@ switch_to() {   # $1 = releases 안의 버전 이름
     if [ -n "$prev" ]; then echo "$prev" > "$releases/PREVIOUS"; fi
     prune; log "배포 완료: $1"
   else
-    if [ -z "$prev" ]; then touch "$hold"; die "헬스체크 실패, 되돌릴 이전 버전 없음. 자동 배포를 보류함"; fi
+    # 복구가 도중에 끊겨도 같은 버전을 다음 주기에 또 시도하지 않게 먼저 보류한다.
+    touch "$hold"
+    [ -n "$prev" ] || die "헬스체크 실패, 되돌릴 이전 버전 없음. 자동 배포를 보류함"
     log "헬스체크 실패 → $prev 로 롤백"
-    activate "$releases/$prev.jar"
-    restart_and_check || { touch "$hold"; die "롤백 후에도 기동 실패. 자동 배포를 보류함. 즉시 서버 로그 확인 필요"; }
-    touch "$hold"   # 같은 버전을 다음 주기에 또 시도하지 않게
+    activate "$releases/$prev.jar" || die "$prev jar를 되돌려 놓지 못함(디스크 공간 등). 자동 배포를 보류함. 즉시 서버 확인 필요"
+    restart_and_check || die "롤백 후에도 기동 실패. 자동 배포를 보류함. 즉시 서버 로그 확인 필요"
     die "배포 실패, $prev 로 복구하고 자동 배포를 보류함 (원인 수정 후 --resume)"
   fi
 }
