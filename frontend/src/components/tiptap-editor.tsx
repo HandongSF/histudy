@@ -266,8 +266,23 @@ const MenuBar = ({ editor }: { editor: Editor }) => {
    );
 };
 
-export function TiptapEditor({ content, onUpdate, describedBy }: TiptapEditorProps) {
+// Hooks live in the inner component so the early return never changes the hook order.
+export function TiptapEditor({ content, ...props }: TiptapEditorProps) {
    if (content === undefined) return null;
+   return <LoadedTiptapEditor content={content} {...props} />;
+}
+
+const syncContent = (editor: Editor, nextContent: string) => {
+   const currentContent = editor.getHTML();
+   const normalizedCurrentContent = !currentContent || currentContent === '<p></p>' ? '' : currentContent;
+   const normalizedNextContent = nextContent || '';
+
+   if (normalizedCurrentContent !== normalizedNextContent) {
+      editor.commands.setContent(nextContent, { emitUpdate: false });
+   }
+};
+
+function LoadedTiptapEditor({ content, onUpdate, describedBy }: TiptapEditorProps) {
    const pendingContentRef = useRef<string | null>(null);
    const editorAttributes = {
       class: 'prose dark:prose-invert max-h-[400px] overflow-y-auto px-3 py-2 min-h-[200px] !outline-none !ring-0 !ring-offset-0',
@@ -307,20 +322,6 @@ export function TiptapEditor({ content, onUpdate, describedBy }: TiptapEditorPro
       },
    });
 
-   const syncContent = (nextContent: string) => {
-      if (!editor) {
-         return;
-      }
-
-      const currentContent = editor.getHTML();
-      const normalizedCurrentContent = !currentContent || currentContent === '<p></p>' ? '' : currentContent;
-      const normalizedNextContent = nextContent || '';
-
-      if (normalizedCurrentContent !== normalizedNextContent) {
-         editor.commands.setContent(nextContent, { emitUpdate: false });
-      }
-   };
-
    useEffect(() => {
       if (!editor) {
          return;
@@ -331,7 +332,7 @@ export function TiptapEditor({ content, onUpdate, describedBy }: TiptapEditorPro
          return;
       }
 
-      syncContent(content);
+      syncContent(editor, content);
    }, [content, editor]);
 
    useEffect(() => {
@@ -344,7 +345,7 @@ export function TiptapEditor({ content, onUpdate, describedBy }: TiptapEditorPro
             return;
          }
 
-         syncContent(pendingContentRef.current);
+         syncContent(editor, pendingContentRef.current);
          pendingContentRef.current = null;
       };
 
