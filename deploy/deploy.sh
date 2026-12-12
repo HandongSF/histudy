@@ -35,6 +35,8 @@ log() { echo "[$(date '+%F %T')] $*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
 prop() { systemctl show "$SERVICE" -p "$1" --value; }
 current() { cat "$releases/CURRENT" 2>/dev/null || true; }
+# compose.dev.yml의 ./live가 COMPOSE_FILE의 위치와 관계없이 이 폴더의 live/(LIVE_JAR)를 가리키게 한다.
+compose() { docker compose --project-directory "$base" -f "$COMPOSE_FILE" "$@"; }
 
 # 서비스가 실제로 켜는 Spring 프로필 목록. Spring 우선순위대로 --인자 > -D 시스템 속성 > 환경 변수.
 active_profiles() {   # $1 = ExecStart, $2 = Environment
@@ -49,7 +51,7 @@ active_profiles() {   # $1 = ExecStart, $2 = Environment
 check() {
   local user restart exec wd env delay profiles
   if [ "$RESTART" = compose ]; then
-    docker compose -f "$COMPOSE_FILE" config -q || die "$COMPOSE_FILE 를 읽을 수 없음"
+    compose config -q || die "$COMPOSE_FILE 를 읽을 수 없음"
   elif [ "$RESTART" = systemd ]; then
     # sudo 없이 재시작하려면 systemd가 '내' 프로세스를 다시 띄워 줘야 한다.
     user=$(prop User); restart=$(prop Restart); exec=$(prop ExecStart); wd=$(prop WorkingDirectory)
@@ -81,7 +83,7 @@ restart_and_check() {
   local old='' new
   if [ "$RESTART" = compose ]; then
     # if 조건 안에서 호출되어 set -e가 꺼지므로 실패를 직접 돌려준다.
-    docker compose -f "$COMPOSE_FILE" up -d --force-recreate || return 1
+    compose up -d --force-recreate || return 1
   else
     old=$(prop MainPID)
     if [ "$old" != 0 ]; then
@@ -173,7 +175,7 @@ if [ -z "$(current)" ]; then
     install -m 644 "$LIVE_JAR" "$releases/initial.jar"
   elif [ "$RESTART" = compose ]; then
     # 루트 docker-compose.yml로 띄운 기존 컨테이너는 jar를 이미지 안(/webapp/app.jar)에 갖고 있다.
-    cid=$(docker compose -f "$COMPOSE_FILE" ps -q histudy-be)
+    cid=$(compose ps -q histudy-be)
     if [ -z "$cid" ] || ! docker cp "$cid:/webapp/app.jar" "$releases/initial.jar" || ! chmod 644 "$releases/initial.jar"; then
       die "기존 컨테이너에서 jar를 꺼내지 못함. 되돌릴 대상이 없으니 docs/deploy.md의 새 서버 절차를 따를 것"
     fi

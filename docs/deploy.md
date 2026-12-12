@@ -63,7 +63,7 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 | `RESTART` | `systemd` | `systemd`(운영) 또는 `compose`(개발) |
 | `LIVE_JAR` | (systemd에서 필수) | 서비스 `ExecStart`가 실행하는 jar 경로 |
 | `HEALTH_URL` | `http://localhost:${HOST_PORT:-8080}/` | 재시작 후 확인할 주소 |
-| `SERVICE`, `PROFILE`, `COMPOSE_FILE` | `histudy`, `CHANNEL`과 같음, `./compose.dev.yml` | 서비스 이름, 확인할 Spring 프로필, compose 파일 |
+| `SERVICE`, `PROFILE`, `COMPOSE_FILE` | `histudy`, `CHANNEL`과 같음, `./compose.dev.yml` | 서비스 이름, 확인할 Spring 프로필, compose 파일. compose 파일을 다른 곳에 두어도 그 안의 상대 경로(`./live`)는 배포 폴더 기준으로 풀립니다 |
 
 `deploy.env`의 값은 `docker compose`에도 그대로 전달되므로, 개발 서버의 `ACTIVE_PROFILE`, `HOST_PORT`, `CONFIG_PATH`, `ROOT_LOG_LEVEL` 등도 여기에 적습니다.
 
