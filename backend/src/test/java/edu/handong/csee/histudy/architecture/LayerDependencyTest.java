@@ -21,10 +21,8 @@ class LayerDependencyTest {
       MAIN_SOURCE_DIRECTORY.resolve("matching/domain");
   private static final Path MATCHING_APPLICATION_SOURCE_DIRECTORY =
       MAIN_SOURCE_DIRECTORY.resolve("matching/application");
-  private static final String CONTROLLER_PACKAGE_PREFIX =
-      "edu.handong.csee.histudy.controller.";
-  private static final String REPOSITORY_PACKAGE_PREFIX =
-      "edu.handong.csee.histudy.repository.";
+  private static final String CONTROLLER_PACKAGE_PREFIX = "edu.handong.csee.histudy.controller.";
+  private static final String REPOSITORY_PACKAGE_PREFIX = "edu.handong.csee.histudy.repository.";
   private static final String MATCHING_APPLICATION_PACKAGE_PREFIX =
       "edu.handong.csee.histudy.matching.application.";
   private static final List<String> LEGACY_SERVICE_CONTROLLER_DEPENDENCIES = List.of();
@@ -77,7 +75,8 @@ class LayerDependencyTest {
             .flatMap(
                 source ->
                     readLines(source)
-                        .filter(line -> isSourceCodeLine(line) && line.contains("org.springframework."))
+                        .filter(
+                            line -> isSourceCodeLine(line) && line.contains("org.springframework."))
                         .map(line -> source + ": " + line))
             .toList();
 
@@ -118,8 +117,7 @@ class LayerDependencyTest {
     // Given
     List<Path> controllerSources;
     try (Stream<Path> paths = Files.walk(CONTROLLER_SOURCE_DIRECTORY)) {
-      controllerSources =
-          paths.filter(path -> path.toString().endsWith(".java")).sorted().toList();
+      controllerSources = paths.filter(path -> path.toString().endsWith(".java")).sorted().toList();
     }
 
     // When
@@ -139,8 +137,7 @@ class LayerDependencyTest {
   @Test
   void 서비스계층의_컨트롤러의존은_레거시기준선을_넘지않는다() throws IOException {
     // Given When
-    List<String> controllerDependencies =
-        collectControllerDependencies(SERVICE_SOURCE_DIRECTORY);
+    List<String> controllerDependencies = collectControllerDependencies(SERVICE_SOURCE_DIRECTORY);
 
     // Then
     assertThat(controllerDependencies)
@@ -158,11 +155,9 @@ class LayerDependencyTest {
   }
 
   @Test
-  void 같은이름의_서비스소스가_서로다른패키지에있어도_컨트롤러의존을_모두탐지한다(
-      @TempDir Path serviceDirectory) throws IOException {
+  void 같은이름의_서비스소스가_서로다른패키지에있어도_컨트롤러의존을_모두탐지한다(@TempDir Path serviceDirectory) throws IOException {
     // Given
-    String controllerImport =
-        "import edu.handong.csee.histudy.controller.form.AcademicTermForm;";
+    String controllerImport = "import edu.handong.csee.histudy.controller.form.AcademicTermForm;";
     Path firstSource = serviceDirectory.resolve("first/SameService.java");
     Path secondSource = serviceDirectory.resolve("second/SameService.java");
     Files.createDirectories(firstSource.getParent());
@@ -181,8 +176,7 @@ class LayerDependencyTest {
   }
 
   @Test
-  void java확장자와_같은이름의_디렉터리는_서비스소스로_탐지하지않는다(
-      @TempDir Path serviceDirectory) throws IOException {
+  void java확장자와_같은이름의_디렉터리는_서비스소스로_탐지하지않는다(@TempDir Path serviceDirectory) throws IOException {
     // Given
     Files.createDirectories(serviceDirectory.resolve("NotSource.java"));
 
@@ -225,8 +219,7 @@ class LayerDependencyTest {
   @Test
   void FQCN으로_리포지토리를_참조하면_직접의존으로_탐지한다() {
     // Given
-    String codeLine =
-        "private edu.handong.csee.histudy.repository.UserRepository userRepository;";
+    String codeLine = "private edu.handong.csee.histudy.repository.UserRepository userRepository;";
 
     // When
     boolean repositoryDependency = isRepositoryDependency(codeLine);
@@ -236,8 +229,7 @@ class LayerDependencyTest {
   }
 
   @Test
-  void 파일경로에_금지된패키지명이_있어도_코드가_참조하지않으면_탐지하지않는다(
-      @TempDir Path directory) throws IOException {
+  void 파일경로에_금지된패키지명이_있어도_코드가_참조하지않으면_탐지하지않는다(@TempDir Path directory) throws IOException {
     // Given
     Path source = directory.resolve("edu.handong.csee.histudy.service.Domain.java");
     Files.writeString(source, "private String name;");
@@ -280,9 +272,7 @@ class LayerDependencyTest {
             source ->
                 readLines(source)
                     .filter(line -> isSourceCodeLine(line) && line.contains(packagePrefix))
-                    .map(
-                        line ->
-                            relativeSourcePath(sourceDirectory, source) + ": " + line))
+                    .map(line -> relativeSourcePath(sourceDirectory, source) + ": " + line))
         .toList();
   }
 

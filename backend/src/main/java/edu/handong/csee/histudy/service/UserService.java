@@ -7,16 +7,16 @@ import edu.handong.csee.histudy.exception.*;
 import edu.handong.csee.histudy.observability.audit.AuditContext;
 import edu.handong.csee.histudy.observability.audit.EmptyGroupsCleanedEvent;
 import edu.handong.csee.histudy.observability.audit.GroupMemberChangedEvent;
+import edu.handong.csee.histudy.observability.audit.StudyApplicationAuditEvent;
 import edu.handong.csee.histudy.repository.*;
 import edu.handong.csee.histudy.repository.StudyApplicantRepository;
 import edu.handong.csee.histudy.service.command.LegacyStudyApplicationCommand;
 import edu.handong.csee.histudy.service.command.SignUpCommand;
-import edu.handong.csee.histudy.observability.audit.StudyApplicationAuditEvent;
-import org.springframework.context.ApplicationEventPublisher;
-import java.util.Objects;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +41,8 @@ public class UserService {
     return userRepository.findUserByNameOrSidOrEmail(keyword.get());
   }
 
-  public ApplyFormDto apply(LegacyStudyApplicationCommand command, String email, AuditContext context) {
+  public ApplyFormDto apply(
+      LegacyStudyApplicationCommand command, String email, AuditContext context) {
     Objects.requireNonNull(context, "context must not be null");
     AcademicTerm currentTerm =
         academicTermRepository.findCurrentSemester().orElseThrow(NoCurrentTermFoundException::new);
@@ -77,7 +78,8 @@ public class UserService {
     return new ApplyFormDto(saved);
   }
 
-  public StudyApplicant apply(List<Long> friendsIds, List<Long> courseIds, String email, AuditContext context) {
+  public StudyApplicant apply(
+      List<Long> friendsIds, List<Long> courseIds, String email, AuditContext context) {
     Objects.requireNonNull(context, "context must not be null");
     AcademicTerm currentTerm =
         academicTermRepository.findCurrentSemester().orElseThrow(NoCurrentTermFoundException::new);
@@ -114,34 +116,40 @@ public class UserService {
   }
 
   private Optional<StudyApplicant> removeFormHistoryIfExists(User user, AcademicTerm currentTerm) {
-    Optional<StudyApplicant> previous = studyApplicantRepository.findByUserAndTerm(user, currentTerm);
+    Optional<StudyApplicant> previous =
+        studyApplicantRepository.findByUserAndTerm(user, currentTerm);
     previous.ifPresent(
-            applicant -> {
-              if (applicant.hasStudyGroup()) {
-                throw new IllegalStateException("그룹이 이미 배정된 신청서는 삭제할 수 없습니다.");
-              }
-              List<User> receivers = applicant.getRequestedUsers();
+        applicant -> {
+          if (applicant.hasStudyGroup()) {
+            throw new IllegalStateException("그룹이 이미 배정된 신청서는 삭제할 수 없습니다.");
+          }
+          List<User> receivers = applicant.getRequestedUsers();
 
-              for (User receiver : receivers) {
-                studyApplicantRepository
-                    .findByUserAndTerm(receiver, currentTerm)
-                    .ifPresent(
-                        partnerApplication ->
-                            partnerApplication.changeStatusIfReceivedBy(
-                                user, StudyPartnerRequest::unfriend));
-              }
-              studyApplicantRepository.delete(applicant);
-            });
+          for (User receiver : receivers) {
+            studyApplicantRepository
+                .findByUserAndTerm(receiver, currentTerm)
+                .ifPresent(
+                    partnerApplication ->
+                        partnerApplication.changeStatusIfReceivedBy(
+                            user, StudyPartnerRequest::unfriend));
+          }
+          studyApplicantRepository.delete(applicant);
+        });
     return previous;
   }
 
-  private void publishSubmission(AuditContext context, StudyApplicant applicant,
-      Optional<StudyApplicant> previous) {
-    eventPublisher.publishEvent(new StudyApplicationAuditEvent(
-        context, StudyApplicationAuditEvent.Action.SUBMITTED,
-        applicant.getAcademicTerm().getAcademicTermId(), applicant.getUser().getUserId(),
-        applicant.getStudyApplicantId(), previous.map(StudyApplicant::getStudyApplicantId).orElse(null),
-        applicant.getPartnerRequests().size(), applicant.getPreferredCourses().size()));
+  private void publishSubmission(
+      AuditContext context, StudyApplicant applicant, Optional<StudyApplicant> previous) {
+    eventPublisher.publishEvent(
+        new StudyApplicationAuditEvent(
+            context,
+            StudyApplicationAuditEvent.Action.SUBMITTED,
+            applicant.getAcademicTerm().getAcademicTermId(),
+            applicant.getUser().getUserId(),
+            applicant.getStudyApplicantId(),
+            previous.map(StudyApplicant::getStudyApplicantId).orElse(null),
+            applicant.getPartnerRequests().size(),
+            applicant.getPreferredCourses().size()));
   }
 
   public void signUp(SignUpCommand command) {
@@ -221,11 +229,16 @@ public class UserService {
         academicTermRepository.findCurrentSemester().orElseThrow(NoCurrentTermFoundException::new);
     User user = userRepository.findUserBySid(sid).orElseThrow(UserNotFoundException::new);
     Optional<StudyApplicant> removed = removeFormHistoryIfExists(user, currentTerm);
-    eventPublisher.publishEvent(new StudyApplicationAuditEvent(
-        context, StudyApplicationAuditEvent.Action.DELETED, currentTerm.getAcademicTermId(),
-        user.getUserId(), removed.map(StudyApplicant::getStudyApplicantId).orElse(null), null,
-        removed.map(applicant -> applicant.getPartnerRequests().size()).orElse(0),
-        removed.map(applicant -> applicant.getPreferredCourses().size()).orElse(0)));
+    eventPublisher.publishEvent(
+        new StudyApplicationAuditEvent(
+            context,
+            StudyApplicationAuditEvent.Action.DELETED,
+            currentTerm.getAcademicTermId(),
+            user.getUserId(),
+            removed.map(StudyApplicant::getStudyApplicantId).orElse(null),
+            null,
+            removed.map(applicant -> applicant.getPartnerRequests().size()).orElse(0),
+            removed.map(applicant -> applicant.getPreferredCourses().size()).orElse(0)));
   }
 
   public void editUser(UserDto.UserEdit form, AuditContext context) {
@@ -236,8 +249,11 @@ public class UserService {
     Optional<StudyApplicant> applicantOr =
         studyApplicantRepository.findByUserAndTerm(user, currentTerm);
 
-    Long previousGroupId = applicantOr.map(StudyApplicant::getStudyGroup)
-        .map(StudyGroup::getStudyGroupId).orElse(null);
+    Long previousGroupId =
+        applicantOr
+            .map(StudyApplicant::getStudyGroup)
+            .map(StudyGroup::getStudyGroupId)
+            .orElse(null);
     user.edit(form.getSid(), form.getName());
 
     Optional.ofNullable(form.getTeam())
@@ -255,8 +271,11 @@ public class UserService {
             },
             () -> applicantOr.ifPresent(StudyApplicant::leaveStudyGroup));
 
-    Long newGroupId = applicantOr.map(StudyApplicant::getStudyGroup)
-        .map(StudyGroup::getStudyGroupId).orElse(null);
+    Long newGroupId =
+        applicantOr
+            .map(StudyApplicant::getStudyGroup)
+            .map(StudyGroup::getStudyGroupId)
+            .orElse(null);
     boolean groupChanged = !Objects.equals(previousGroupId, newGroupId);
     int deletedCount = 0;
     int preservedCount = 0;
@@ -269,12 +288,18 @@ public class UserService {
       }
     }
     if (groupChanged) {
-      eventPublisher.publishEvent(new GroupMemberChangedEvent(context,
-          currentTerm.getAcademicTermId(), user.getUserId(), previousGroupId, newGroupId));
+      eventPublisher.publishEvent(
+          new GroupMemberChangedEvent(
+              context,
+              currentTerm.getAcademicTermId(),
+              user.getUserId(),
+              previousGroupId,
+              newGroupId));
     }
     if (deletedCount > 0 || (groupChanged && preservedCount > 0)) {
-      eventPublisher.publishEvent(new EmptyGroupsCleanedEvent(context,
-          currentTerm.getAcademicTermId(), deletedCount, preservedCount));
+      eventPublisher.publishEvent(
+          new EmptyGroupsCleanedEvent(
+              context, currentTerm.getAcademicTermId(), deletedCount, preservedCount));
     }
   }
 

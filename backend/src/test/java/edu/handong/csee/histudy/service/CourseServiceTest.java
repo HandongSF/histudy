@@ -16,16 +16,16 @@ import edu.handong.csee.histudy.exception.CourseInUseException;
 import edu.handong.csee.histudy.exception.CourseNotFoundException;
 import edu.handong.csee.histudy.exception.NoCurrentTermFoundException;
 import edu.handong.csee.histudy.exception.StudyGroupNotFoundException;
+import edu.handong.csee.histudy.observability.audit.*;
 import edu.handong.csee.histudy.service.repository.fake.FakeAcademicTermRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeCourseRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeStudyGroupRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeUserRepository;
 import edu.handong.csee.histudy.util.CourseCSV;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import edu.handong.csee.histudy.observability.audit.*;
-import java.util.ArrayList;
 
 class CourseServiceTest {
   private final AuditContext context = new AuditContext("request", 42L, Role.ADMIN);
@@ -76,7 +76,11 @@ class CourseServiceTest {
     studyGroupRepository = new FakeStudyGroupRepository();
     courseService =
         new CourseService(
-            events::add, courseRepository, userRepository, academicTermRepository, studyGroupRepository);
+            events::add,
+            courseRepository,
+            userRepository,
+            academicTermRepository,
+            studyGroupRepository);
   }
 
   @Test
@@ -165,11 +169,7 @@ class CourseServiceTest {
   void 다른_학기의_사용중인_과목이_있어도_CSV_교체를_허용한다() {
     // Given
     AcademicTerm anotherCurrentTerm =
-        AcademicTerm.builder()
-            .academicYear(2026)
-            .semester(TermType.SPRING)
-            .isCurrent(true)
-            .build();
+        AcademicTerm.builder().academicYear(2026).semester(TermType.SPRING).isCurrent(true).build();
     academicTermRepository.save(currentTerm);
     academicTermRepository.save(anotherCurrentTerm);
     Course savedCurrentCourse = courseRepository.saveAll(List.of(currentCourse)).get(0);
@@ -246,7 +246,10 @@ class CourseServiceTest {
     int result = courseService.deleteCourse(new CourseIdDto(savedCourse.getCourseId()), context);
 
     // Then
-    assertThat(events).containsExactly(new CourseDeletedEvent(context, currentTerm.getAcademicTermId(), savedCourse.getCourseId(), true, true));
+    assertThat(events)
+        .containsExactly(
+            new CourseDeletedEvent(
+                context, currentTerm.getAcademicTermId(), savedCourse.getCourseId(), true, true));
     assertThat(result).isEqualTo(1);
     assertThat(courseRepository.findAll()).isEmpty();
   }
@@ -308,6 +311,7 @@ class CourseServiceTest {
     assertThat(events).singleElement().isInstanceOf(CourseChangeRejectedEvent.class);
     assertThat(courseRepository.findAll()).containsExactly(savedCourse);
   }
+
   @Test
   void 감사문맥없이_과목을_삭제하면_변경전에_실패한다() {
     // given
@@ -322,6 +326,7 @@ class CourseServiceTest {
     assertThat(courseRepository.findAll()).containsExactly(saved);
     assertThat(events).isEmpty();
   }
+
   @Test
   void 구형삭제는_과거학기의_과목도_기존정책대로_삭제한다() {
     // given
@@ -335,8 +340,10 @@ class CourseServiceTest {
     // then
     assertThat(result).isEqualTo(1);
     assertThat(courseRepository.findAll()).isEmpty();
-    assertThat(events).containsExactly(new CourseDeletedEvent(
-        context, previousTerm.getAcademicTermId(), saved.getCourseId(), true, true));
+    assertThat(events)
+        .containsExactly(
+            new CourseDeletedEvent(
+                context, previousTerm.getAcademicTermId(), saved.getCourseId(), true, true));
   }
 
   @Test
@@ -349,7 +356,8 @@ class CourseServiceTest {
 
     // then
     assertThat(result).isZero();
-    assertThat(events).containsExactly(new CourseDeletedEvent(context, null, missingId, false, true));
+    assertThat(events)
+        .containsExactly(new CourseDeletedEvent(context, null, missingId, false, true));
   }
 
   @Test
@@ -362,6 +370,7 @@ class CourseServiceTest {
 
     // then
     assertThat(result).isEqualTo(1);
-    assertThat(events).containsExactly(new CourseDeletedEvent(context, null, saved.getCourseId(), true, true));
+    assertThat(events)
+        .containsExactly(new CourseDeletedEvent(context, null, saved.getCourseId(), true, true));
   }
 }

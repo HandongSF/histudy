@@ -46,13 +46,11 @@ public class BannerService {
   private static final String MESSAGE_MISSING_UPDATE_PAYLOAD = "수정할 값이 없습니다.";
   private static final String MESSAGE_MAX_FILE_SIZE = "이미지 파일 크기는 5MB 이하여야 합니다.";
   private static final String MESSAGE_IMAGE_ONLY = "이미지 파일만 업로드할 수 있습니다.";
-  private static final String MESSAGE_REORDER_REQUIRES_ALL =
-      "모든 배너 ID를 포함한 순서 목록이 필요합니다.";
+  private static final String MESSAGE_REORDER_REQUIRES_ALL = "모든 배너 ID를 포함한 순서 목록이 필요합니다.";
   private static final String MESSAGE_REORDER_DUPLICATED = "중복된 배너 ID가 포함되어 있습니다.";
   private static final String MESSAGE_REORDER_INVALID_IDS = "유효하지 않은 배너 ID 목록입니다.";
   private static final String MESSAGE_REORDER_EMPTY_BANNERS = "현재 배너가 존재하지 않습니다.";
-  private static final String MESSAGE_INVALID_REDIRECT_URL =
-      "redirectUrl은 http/https URL이어야 합니다.";
+  private static final String MESSAGE_INVALID_REDIRECT_URL = "redirectUrl은 http/https URL이어야 합니다.";
   private static final String MESSAGE_EMPTY_REQUEST_BODY = "요청 본문이 비어 있습니다.";
 
   @Value("${custom.resource.location}")
@@ -245,8 +243,7 @@ public class BannerService {
     String normalizedLabel = normalizeLabelForFilename(label);
     String dateTime = Utils.getCurrentFormattedDateTime("yyyyMMdd_HHmmss");
     String random = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-    String relativePath =
-        BANNER + normalizedLabel + "_" + dateTime + "_" + random + extension;
+    String relativePath = BANNER + normalizedLabel + "_" + dateTime + "_" + random + extension;
 
     File file = resolveStorageFile(relativePath);
     File parent = file.getParentFile();
@@ -269,7 +266,8 @@ public class BannerService {
     }
 
     String normalizedFilename = originalFilename.replace("\\", "/");
-    String sanitizedFilename = normalizedFilename.substring(normalizedFilename.lastIndexOf('/') + 1);
+    String sanitizedFilename =
+        normalizedFilename.substring(normalizedFilename.lastIndexOf('/') + 1);
     int extensionStart = sanitizedFilename.lastIndexOf('.');
     if (extensionStart < 0 || extensionStart == sanitizedFilename.length() - 1) {
       return ".img";
@@ -341,8 +339,7 @@ public class BannerService {
 
   private File resolveStorageFile(String relativePath) {
     Path basePath = Path.of(imageBaseLocation).toAbsolutePath().normalize();
-    Path resolvedPath =
-        basePath.resolve(stripLeadingPathSeparator(relativePath)).normalize();
+    Path resolvedPath = basePath.resolve(stripLeadingPathSeparator(relativePath)).normalize();
     if (!resolvedPath.startsWith(basePath)) {
       throw new FileTransferException();
     }

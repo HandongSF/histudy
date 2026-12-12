@@ -4,17 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import edu.handong.csee.histudy.domain.AcademicTerm;
+import edu.handong.csee.histudy.domain.Role;
 import edu.handong.csee.histudy.domain.TermType;
 import edu.handong.csee.histudy.dto.AcademicTermDto;
 import edu.handong.csee.histudy.exception.AcademicTermNotFoundException;
 import edu.handong.csee.histudy.exception.DuplicateAcademicTermException;
 import edu.handong.csee.histudy.exception.MissingParameterException;
+import edu.handong.csee.histudy.observability.audit.*;
 import edu.handong.csee.histudy.service.repository.fake.FakeAcademicTermRepository;
+import java.util.ArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import edu.handong.csee.histudy.observability.audit.*;
-import edu.handong.csee.histudy.domain.Role;
-import java.util.ArrayList;
 
 class AcademicTermServiceTest {
   private final AuditContext context = new AuditContext("request", 42L, Role.ADMIN);
@@ -108,7 +108,10 @@ class AcademicTermServiceTest {
     academicTermService.setCurrentTerm(fall.getAcademicTermId(), context);
 
     // Then
-    assertThat(events).containsExactly(new CurrentTermChangedEvent(context, spring.getAcademicTermId(), fall.getAcademicTermId(), true));
+    assertThat(events)
+        .containsExactly(
+            new CurrentTermChangedEvent(
+                context, spring.getAcademicTermId(), fall.getAcademicTermId(), true));
     assertThat(spring.getIsCurrent()).isFalse();
     assertThat(fall.getIsCurrent()).isTrue();
     assertThat(academicTermRepository.findCurrentSemester()).contains(fall);
@@ -123,6 +126,7 @@ class AcademicTermServiceTest {
     assertThatThrownBy(() -> academicTermService.setCurrentTerm(missingId, context))
         .isInstanceOf(AcademicTermNotFoundException.class);
   }
+
   @Test
   void 감사문맥없이_학기를_추가하면_변경전에_실패한다() {
     // given

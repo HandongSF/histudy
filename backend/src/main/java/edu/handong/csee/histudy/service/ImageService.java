@@ -60,8 +60,7 @@ public class ImageService {
       Long id = reportIdOr.get();
       StudyReport report =
           studyReportRepository.findById(id).orElseThrow(ReportNotFoundException::new);
-      if (!Objects.equals(
-          report.getStudyGroup().getStudyGroupId(), studyGroup.getStudyGroupId())) {
+      if (!Objects.equals(report.getStudyGroup().getStudyGroupId(), studyGroup.getStudyGroupId())) {
         throw new ReportNotFoundException();
       }
       Optional<String> sameResource = getSameContent(imageAsFormData, report);
@@ -108,8 +107,7 @@ public class ImageService {
   }
 
   private Optional<String> getSameContent(MultipartFile src, StudyReport report) {
-    List<String> targetPaths =
-        report.getImages().stream().map(ReportImage::getPath).toList();
+    List<String> targetPaths = report.getImages().stream().map(ReportImage::getPath).toList();
 
     return targetPaths.stream()
         .filter(

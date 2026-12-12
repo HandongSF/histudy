@@ -47,9 +47,7 @@ public class ActivityMetricsService {
 
   private ActivityMetricsDto getCurrentTermActivityMetrics() {
     AcademicTerm currentTerm =
-        academicTermRepository
-            .findCurrentSemester()
-            .orElseThrow(NoCurrentTermFoundException::new);
+        academicTermRepository.findCurrentSemester().orElseThrow(NoCurrentTermFoundException::new);
 
     long studyMembers = studyApplicantRepository.countAssignedApplicants(currentTerm);
     long studyGroups = studyGroupRepository.countByAcademicTerm(currentTerm);

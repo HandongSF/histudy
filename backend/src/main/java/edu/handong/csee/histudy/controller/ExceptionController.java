@@ -85,8 +85,7 @@ public class ExceptionController {
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ResponseEntity<ExceptionResponse> handleMaxUploadSizeExceeded(
       MaxUploadSizeExceededException e, WebRequest request) {
-    return createErrorResponse(
-        HttpStatus.PAYLOAD_TOO_LARGE, "업로드 가능한 파일 용량을 초과했습니다.", request);
+    return createErrorResponse(HttpStatus.PAYLOAD_TOO_LARGE, "업로드 가능한 파일 용량을 초과했습니다.", request);
   }
 
   @ExceptionHandler({JwtException.class, MissingTokenException.class})
@@ -96,8 +95,7 @@ public class ExceptionController {
         "authentication_failed request_id={} exception_type={}",
         requestId,
         e.getClass().getSimpleName());
-    String message =
-        e instanceof MissingTokenException ? "토큰이 존재하지 않습니다." : "인증 정보가 유효하지 않습니다.";
+    String message = e instanceof MissingTokenException ? "토큰이 존재하지 않습니다." : "인증 정보가 유효하지 않습니다.";
     return createErrorResponse(HttpStatus.UNAUTHORIZED, message, requestId);
   }
 

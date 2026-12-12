@@ -11,5 +11,5 @@ import lombok.Setter;
 @Setter
 public class CourseIdDto {
 
-    private Long id;
+  private Long id;
 }

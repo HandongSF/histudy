@@ -80,8 +80,7 @@ class ExceptionControllerTest {
               assertThat(event.getThrowableProxy().getClassName())
                   .isEqualTo(IllegalStateException.class.getName());
             });
-    verify(discordService)
-        .notifyException(exception, request, REQUEST_ID, body.getErrorId());
+    verify(discordService).notifyException(exception, request, REQUEST_ID, body.getErrorId());
   }
 
   @Test
@@ -144,8 +143,7 @@ class ExceptionControllerTest {
     ExceptionResponse body = (ExceptionResponse) response.getBody();
     assertThat(body.getRequestId()).isNotBlank().matches("[0-9a-f-]{36}");
     assertThat(body.getErrorId()).isNotBlank().matches("[0-9a-f-]{36}");
-    verify(discordService)
-        .notifyException(exception, null, body.getRequestId(), body.getErrorId());
+    verify(discordService).notifyException(exception, null, body.getRequestId(), body.getErrorId());
   }
 
   private ServletWebRequest webRequest() {

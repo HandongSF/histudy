@@ -129,7 +129,8 @@ class BannerServiceTest {
     assertThat(result.getLabel()).isEqualTo("Spring Banner");
     assertThat(result.getDisplayOrder()).isEqualTo(2);
     assertThat(bannerRepository.findAll()).hasSize(2);
-    Path storedImage = tempDir.resolve(result.getImageUrl().replace("https://histudy.handong.edu/images/", ""));
+    Path storedImage =
+        tempDir.resolve(result.getImageUrl().replace("https://histudy.handong.edu/images/", ""));
     assertThat(Files.exists(storedImage)).isTrue();
     assertThat(Files.readAllBytes(storedImage)).isEqualTo(bannerPngBytes);
   }
@@ -232,9 +233,7 @@ class BannerServiceTest {
     Banner first = bannerRepository.save(firstBanner);
 
     // When Then
-    assertThatThrownBy(
-            () ->
-                bannerService.reorderBanners(List.of(first.getBannerId(), 999L)))
+    assertThatThrownBy(() -> bannerService.reorderBanners(List.of(first.getBannerId(), 999L)))
         .isInstanceOf(MissingParameterException.class);
   }
 

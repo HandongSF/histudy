@@ -2,11 +2,11 @@ package edu.handong.csee.histudy.controller;
 
 import edu.handong.csee.histudy.controller.form.ReportForm;
 import edu.handong.csee.histudy.domain.Role;
-import edu.handong.csee.histudy.observability.audit.AuditContextResolver;
 import edu.handong.csee.histudy.dto.CourseDto;
 import edu.handong.csee.histudy.dto.ReportDto;
 import edu.handong.csee.histudy.dto.UserDto;
 import edu.handong.csee.histudy.exception.ForbiddenException;
+import edu.handong.csee.histudy.observability.audit.AuditContextResolver;
 import edu.handong.csee.histudy.service.CourseService;
 import edu.handong.csee.histudy.service.ImageService;
 import edu.handong.csee.histudy.service.ReportService;
@@ -36,7 +36,9 @@ public class TeamController {
   public ReportDto.ReportInfo createReport(
       @RequestBody ReportForm form, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.MEMBER)) {
-      return reportService.createReport(toReportCommand(form), claims.getSubject(),
+      return reportService.createReport(
+          toReportCommand(form),
+          claims.getSubject(),
           auditContextResolver.resolve(claims.getSubject(), Role.MEMBER));
     }
     throw new ForbiddenException();
@@ -68,8 +70,11 @@ public class TeamController {
   public ResponseEntity<String> updateReport(
       @PathVariable Long reportId, @RequestBody ReportForm form, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.MEMBER)) {
-      return (reportService.updateReport(reportId, toReportCommand(form), claims.getSubject(),
-          auditContextResolver.resolve(claims.getSubject(), Role.MEMBER)))
+      return (reportService.updateReport(
+              reportId,
+              toReportCommand(form),
+              claims.getSubject(),
+              auditContextResolver.resolve(claims.getSubject(), Role.MEMBER)))
           ? ResponseEntity.ok().build()
           : ResponseEntity.notFound().build();
     }
@@ -80,8 +85,10 @@ public class TeamController {
   public ResponseEntity<String> deleteReport(
       @PathVariable Long reportId, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.MEMBER)) {
-      return (reportService.deleteReport(reportId, claims.getSubject(),
-          auditContextResolver.resolve(claims.getSubject(), Role.MEMBER)))
+      return (reportService.deleteReport(
+              reportId,
+              claims.getSubject(),
+              auditContextResolver.resolve(claims.getSubject(), Role.MEMBER)))
           ? ResponseEntity.ok().build()
           : ResponseEntity.notFound().build();
     }

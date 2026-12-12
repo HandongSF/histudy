@@ -13,21 +13,22 @@ import org.springframework.web.multipart.MultipartFile;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class ReportForm {
 
-    private String title;
+  private String title;
 
-    private String content;
+  private String content;
 
-    private Long totalMinutes;
+  private Long totalMinutes;
 
   /** Contains student ID(PK) */
   @Builder.Default private List<Long> participants = new ArrayList<>();
 
-    /**
-     * 이미지 URL
-     *
-     * @see edu.handong.csee.histudy.controller.TeamController#uploadImage(Optional, MultipartFile, Claims)
-     */
-    private List<String> images;
+  /**
+   * 이미지 URL
+   *
+   * @see edu.handong.csee.histudy.controller.TeamController#uploadImage(Optional, MultipartFile,
+   *     Claims)
+   */
+  private List<String> images;
 
   /** Contains course ID */
   @Builder.Default private List<Long> courses = new ArrayList<>();

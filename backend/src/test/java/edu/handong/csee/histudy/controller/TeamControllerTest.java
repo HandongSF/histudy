@@ -1,7 +1,7 @@
 package edu.handong.csee.histudy.controller;
 
-import static edu.handong.csee.histudy.support.AuthClaimsFactory.memberClaims;
 import static edu.handong.csee.histudy.support.AuthClaimsFactory.adminClaims;
+import static edu.handong.csee.histudy.support.AuthClaimsFactory.memberClaims;
 import static edu.handong.csee.histudy.support.AuthClaimsFactory.userClaims;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -9,14 +9,13 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import edu.handong.csee.histudy.observability.audit.*;
-import edu.handong.csee.histudy.domain.Role;
-
 import edu.handong.csee.histudy.controller.form.ReportForm;
+import edu.handong.csee.histudy.domain.Role;
 import edu.handong.csee.histudy.dto.CourseDto;
 import edu.handong.csee.histudy.dto.ReportDto;
 import edu.handong.csee.histudy.dto.UserDto;
 import edu.handong.csee.histudy.interceptor.AuthenticationInterceptor;
+import edu.handong.csee.histudy.observability.audit.*;
 import edu.handong.csee.histudy.service.CourseService;
 import edu.handong.csee.histudy.service.DiscordService;
 import edu.handong.csee.histudy.service.ImageService;
@@ -73,10 +72,7 @@ class TeamControllerTest {
     mockMvc =
         MockMvcBuilders.standaloneSetup(
                 new TeamController(
-                    reportService,
-                    courseService,
-                    teamService,
-                    imageService, auditContextResolver))
+                    reportService, courseService, teamService, imageService, auditContextResolver))
             .setControllerAdvice(new ExceptionController(discordService))
             .addInterceptors(authenticationInterceptor)
             .build();
@@ -98,7 +94,8 @@ class TeamControllerTest {
             .build();
 
     ReportDto.ReportInfo reportInfo = mock(ReportDto.ReportInfo.class);
-    when(reportService.createReport(any(ReportCommand.class), anyString(), eq(context))).thenReturn(reportInfo);
+    when(reportService.createReport(any(ReportCommand.class), anyString(), eq(context)))
+        .thenReturn(reportInfo);
 
     // When
     mockMvc
@@ -357,10 +354,15 @@ class TeamControllerTest {
     // given
     Claims claims = userClaims("user@test.com");
     // when
-    mockMvc.perform(patch("/api/team/reports/1").requestAttr("claims", claims)
-        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+    mockMvc
+        .perform(
+            patch("/api/team/reports/1")
+                .requestAttr("claims", claims)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
         .andExpect(status().isForbidden());
-    mockMvc.perform(delete("/api/team/reports/1").requestAttr("claims", claims))
+    mockMvc
+        .perform(delete("/api/team/reports/1").requestAttr("claims", claims))
         .andExpect(status().isForbidden());
     // then
     verifyNoInteractions(auditContextResolver, reportService);

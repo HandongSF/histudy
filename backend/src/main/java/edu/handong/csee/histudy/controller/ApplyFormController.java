@@ -7,10 +7,10 @@ import edu.handong.csee.histudy.dto.ApplyFormDto;
 import edu.handong.csee.histudy.dto.CourseDto;
 import edu.handong.csee.histudy.dto.UserDto;
 import edu.handong.csee.histudy.exception.ForbiddenException;
+import edu.handong.csee.histudy.observability.audit.AuditContextResolver;
 import edu.handong.csee.histudy.service.UserService;
 import edu.handong.csee.histudy.service.command.LegacyStudyApplicationCommand;
 import io.jsonwebtoken.Claims;
-import edu.handong.csee.histudy.observability.audit.AuditContextResolver;
 import java.util.Comparator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -42,8 +42,11 @@ public class ApplyFormController {
     if (Role.isAuthorized(claims, Role.USER)) {
       LegacyStudyApplicationCommand command =
           new LegacyStudyApplicationCommand(form.getFriendIds(), form.getCourseIds());
-      return ResponseEntity.ok(userService.apply(command, claims.getSubject(),
-          auditContextResolver.resolve(claims.getSubject(), Role.USER)));
+      return ResponseEntity.ok(
+          userService.apply(
+              command,
+              claims.getSubject(),
+              auditContextResolver.resolve(claims.getSubject(), Role.USER)));
     }
     throw new ForbiddenException();
   }
@@ -62,7 +65,10 @@ public class ApplyFormController {
       @RequestBody ApplyFormV2 form, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.USER)) {
       StudyApplicant submittedForm =
-          userService.apply(form.getFriendIds(), form.getCourseIds(), claims.getSubject(),
+          userService.apply(
+              form.getFriendIds(),
+              form.getCourseIds(),
+              claims.getSubject(),
               auditContextResolver.resolve(claims.getSubject(), Role.USER));
 
       return ResponseEntity.ok(

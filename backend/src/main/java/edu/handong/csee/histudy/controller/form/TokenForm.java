@@ -7,7 +7,7 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TokenForm {
 
-    private String grantType;
+  private String grantType;
 
-    private String refreshToken;
+  private String refreshToken;
 }

@@ -26,14 +26,22 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@DataJpaTest(properties = {
-    "spring.datasource.url=jdbc:h2:mem:application-audit;NON_KEYWORDS=USER",
-    "spring.jpa.hibernate.ddl-auto=create-drop"
-})
+@DataJpaTest(
+    properties = {
+      "spring.datasource.url=jdbc:h2:mem:application-audit;NON_KEYWORDS=USER",
+      "spring.jpa.hibernate.ddl-auto=create-drop"
+    })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({UserService.class, StudyApplicationAuditListener.class, UserRepositoryImpl.class,
-    CourseRepositoryImpl.class, AcademicTermRepositoryImpl.class,
-    StudyApplicationRepositoryImpl.class, StudyGroupRepositoryImpl.class, StudyReportRepositoryImpl.class})
+@Import({
+  UserService.class,
+  StudyApplicationAuditListener.class,
+  UserRepositoryImpl.class,
+  CourseRepositoryImpl.class,
+  AcademicTermRepositoryImpl.class,
+  StudyApplicationRepositoryImpl.class,
+  StudyGroupRepositoryImpl.class,
+  StudyReportRepositoryImpl.class
+})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class StudyApplicationAuditListenerTest {
   private final AuditContext admin = new AuditContext("admin-delete", 999L, Role.ADMIN);
@@ -55,22 +63,35 @@ class StudyApplicationAuditListenerTest {
   @BeforeEach
   void setUp() {
     transaction = new TransactionTemplate(transactionManager);
-    transaction.executeWithoutResult(status -> {
-      entityManager.createQuery("update AcademicTerm a set a.isCurrent = false").executeUpdate();
-      AcademicTerm term = AcademicTerm.builder().academicYear(2026)
-          .semester(TermType.SPRING).isCurrent(true).build();
-      entityManager.persist(term);
-      termId = term.getAcademicTermId();
-      email = UUID.randomUUID() + "@private.example";
-      sid = UUID.randomUUID().toString();
-      User user = User.builder().email(email).sid(sid).name("private-name").role(Role.USER).build();
-      entityManager.persist(user);
-      userId = user.getUserId();
-      Course course = Course.builder().name("private-course").code("TEST")
-          .professor("private-professor").academicTerm(term).build();
-      entityManager.persist(course);
-      courseId = course.getCourseId();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          entityManager
+              .createQuery("update AcademicTerm a set a.isCurrent = false")
+              .executeUpdate();
+          AcademicTerm term =
+              AcademicTerm.builder()
+                  .academicYear(2026)
+                  .semester(TermType.SPRING)
+                  .isCurrent(true)
+                  .build();
+          entityManager.persist(term);
+          termId = term.getAcademicTermId();
+          email = UUID.randomUUID() + "@private.example";
+          sid = UUID.randomUUID().toString();
+          User user =
+              User.builder().email(email).sid(sid).name("private-name").role(Role.USER).build();
+          entityManager.persist(user);
+          userId = user.getUserId();
+          Course course =
+              Course.builder()
+                  .name("private-course")
+                  .code("TEST")
+                  .professor("private-professor")
+                  .academicTerm(term)
+                  .build();
+          entityManager.persist(course);
+          courseId = course.getCourseId();
+        });
     userContext = new AuditContext("application-submit", userId, Role.USER);
     appender = new ListAppender<>();
     appender.start();
@@ -79,26 +100,39 @@ class StudyApplicationAuditListenerTest {
 
   @AfterEach
   void tearDown() {
-    ((Logger) LoggerFactory.getLogger(StudyApplicationAuditListener.class)).detachAppender(appender);
+    ((Logger) LoggerFactory.getLogger(StudyApplicationAuditListener.class))
+        .detachAppender(appender);
     appender.stop();
   }
 
   @Test
   void V1신규신청을_커밋하면_개인정보없이_한번_기록한다() {
     // given when
-    transaction.executeWithoutResult(status -> {
-      service.apply(new LegacyStudyApplicationCommand(List.of(), List.of(courseId)), email, userContext);
-      assertThat(appender.list).isEmpty();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          service.apply(
+              new LegacyStudyApplicationCommand(List.of(), List.of(courseId)), email, userContext);
+          assertThat(appender.list).isEmpty();
+        });
     // then
-    assertThat(appender.list).singleElement().satisfies(event -> {
-      assertThat(event.getFormattedMessage()).contains("study_application_submitted",
-          "request_id=application-submit", "actor_id=" + userId, "target_user_id=" + userId,
-          "academic_term_id=" + termId, "result=success", "submission_type=new",
-          "friend_request_count=0", "preferred_course_count=1")
-          .doesNotContain(email, sid, "private", "reason_code");
-      assertThat(event.getThrowableProxy()).isNull();
-    });
+    assertThat(appender.list)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.getFormattedMessage())
+                  .contains(
+                      "study_application_submitted",
+                      "request_id=application-submit",
+                      "actor_id=" + userId,
+                      "target_user_id=" + userId,
+                      "academic_term_id=" + termId,
+                      "result=success",
+                      "submission_type=new",
+                      "friend_request_count=0",
+                      "preferred_course_count=1")
+                  .doesNotContain(email, sid, "private", "reason_code");
+              assertThat(event.getThrowableProxy()).isNull();
+            });
   }
 
   @Test
@@ -107,15 +141,23 @@ class StudyApplicationAuditListenerTest {
     StudyApplicant initial = service.apply(List.of(), List.of(courseId), email, userContext);
     appender.list.clear();
     // when
-    transaction.executeWithoutResult(status -> {
-      service.apply(List.of(), List.of(), email, userContext);
-      assertThat(appender.list).isEmpty();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          service.apply(List.of(), List.of(), email, userContext);
+          assertThat(appender.list).isEmpty();
+        });
     // then
-    assertThat(appender.list).singleElement().satisfies(event ->
-        assertThat(event.getFormattedMessage()).contains("study_application_submitted",
-            "submission_type=resubmission", "previous_application_id=" + initial.getStudyApplicantId(),
-            "preferred_course_count=0").doesNotContain("study_application_deleted"));
+    assertThat(appender.list)
+        .singleElement()
+        .satisfies(
+            event ->
+                assertThat(event.getFormattedMessage())
+                    .contains(
+                        "study_application_submitted",
+                        "submission_type=resubmission",
+                        "previous_application_id=" + initial.getStudyApplicantId(),
+                        "preferred_course_count=0")
+                    .doesNotContain("study_application_deleted"));
   }
 
   @Test
@@ -124,17 +166,24 @@ class StudyApplicationAuditListenerTest {
     service.apply(List.of(), List.of(courseId), email, userContext);
     appender.list.clear();
     // when
-    transaction.executeWithoutResult(status -> {
-      service.deleteUserForm(sid, admin);
-      assertThat(appender.list).isEmpty();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          service.deleteUserForm(sid, admin);
+          assertThat(appender.list).isEmpty();
+        });
     service.deleteUserForm(sid, admin);
     // then
     assertThat(appender.list).hasSize(2);
-    assertThat(appender.list.get(0).getFormattedMessage()).contains("study_application_deleted",
-        "actor_id=999", "target_user_id=" + userId, "result=success", "preferred_course_count=1")
+    assertThat(appender.list.get(0).getFormattedMessage())
+        .contains(
+            "study_application_deleted",
+            "actor_id=999",
+            "target_user_id=" + userId,
+            "result=success",
+            "preferred_course_count=1")
         .doesNotContain(email, sid, "private");
-    assertThat(appender.list.get(1).getFormattedMessage()).contains("result=no_op", "reason_code=NO_APPLICATION");
+    assertThat(appender.list.get(1).getFormattedMessage())
+        .contains("result=no_op", "reason_code=NO_APPLICATION");
   }
 
   @Test
@@ -143,14 +192,17 @@ class StudyApplicationAuditListenerTest {
     StudyApplicant initial = service.apply(List.of(), List.of(courseId), email, userContext);
     appender.list.clear();
     // when
-    transaction.executeWithoutResult(status -> {
-      service.apply(List.of(), List.of(), email, userContext);
-      status.setRollbackOnly();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          service.apply(List.of(), List.of(), email, userContext);
+          status.setRollbackOnly();
+        });
     // then
     assertThat(appender.list).isEmpty();
-    transaction.executeWithoutResult(status ->
-        assertThat(entityManager.find(StudyApplicant.class, initial.getStudyApplicantId())).isNotNull());
+    transaction.executeWithoutResult(
+        status ->
+            assertThat(entityManager.find(StudyApplicant.class, initial.getStudyApplicantId()))
+                .isNotNull());
   }
 
   @Test
@@ -159,34 +211,51 @@ class StudyApplicationAuditListenerTest {
     StudyApplicant initial = service.apply(List.of(), List.of(courseId), email, userContext);
     appender.list.clear();
     // when then
-    assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
-      service.deleteUserForm(sid, admin);
-      entityManager.find(User.class, userId).edit(null, "x".repeat(256));
-    })).isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(
+            () ->
+                transaction.executeWithoutResult(
+                    status -> {
+                      service.deleteUserForm(sid, admin);
+                      entityManager.find(User.class, userId).edit(null, "x".repeat(256));
+                    }))
+        .isInstanceOf(RuntimeException.class);
     assertThat(appender.list).isEmpty();
-    transaction.executeWithoutResult(status ->
-        assertThat(entityManager.find(StudyApplicant.class, initial.getStudyApplicantId())).isNotNull());
+    transaction.executeWithoutResult(
+        status ->
+            assertThat(entityManager.find(StudyApplicant.class, initial.getStudyApplicantId()))
+                .isNotNull());
   }
 
   @Test
   void 그룹배정된_신청삭제가_실패하면_완료로그가_없다() {
     // given
     StudyApplicant initial = service.apply(List.of(), List.of(courseId), email, userContext);
-    transaction.executeWithoutResult(status -> {
-      StudyApplicant applicant = entityManager.find(StudyApplicant.class, initial.getStudyApplicantId());
-      entityManager.persist(StudyGroup.of(1, applicant.getAcademicTerm(), List.of(applicant)));
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          StudyApplicant applicant =
+              entityManager.find(StudyApplicant.class, initial.getStudyApplicantId());
+          entityManager.persist(StudyGroup.of(1, applicant.getAcademicTerm(), List.of(applicant)));
+        });
     appender.list.clear();
     // when then
-    assertThatThrownBy(() -> service.deleteUserForm(sid, admin)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> service.deleteUserForm(sid, admin))
+        .isInstanceOf(IllegalStateException.class);
     assertThat(appender.list).isEmpty();
   }
 
   @Test
   void 트랜잭션밖_이벤트는_기록하지_않는다() {
     // given when
-    publisher.publishEvent(new StudyApplicationAuditEvent(userContext,
-        StudyApplicationAuditEvent.Action.SUBMITTED, termId, userId, 1L, null, 0, 0));
+    publisher.publishEvent(
+        new StudyApplicationAuditEvent(
+            userContext,
+            StudyApplicationAuditEvent.Action.SUBMITTED,
+            termId,
+            userId,
+            1L,
+            null,
+            0,
+            0));
     // then
     assertThat(appender.list).isEmpty();
   }
