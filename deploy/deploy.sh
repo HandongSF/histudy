@@ -36,8 +36,18 @@ die() { log "ERROR: $*" >&2; exit 1; }
 prop() { systemctl show "$SERVICE" -p "$1" --value; }
 current() { cat "$releases/CURRENT" 2>/dev/null || true; }
 
+# 서비스가 실제로 켜는 Spring 프로필 목록. Spring 우선순위대로 --인자 > -D 시스템 속성 > 환경 변수.
+active_profiles() {   # $1 = ExecStart, $2 = Environment
+  local v
+  v=$(grep -oE -e '--spring\.profiles\.active=[^ ;"]*' <<<"$1" | tail -n1) \
+    || v=$(grep -oE -e '-Dspring\.profiles\.active=[^ ;"]*' <<<"$1" | tail -n1) \
+    || v=$(grep -oE -e '(^|[ "])SPRING_PROFILES_ACTIVE=[^ "]*' <<<"$2" | tail -n1) \
+    || true
+  echo "${v#*=}"
+}
+
 check() {
-  local user restart exec wd env delay
+  local user restart exec wd env delay profiles
   if [ "$RESTART" = compose ]; then
     docker compose -f "$COMPOSE_FILE" config -q || die "$COMPOSE_FILE 를 읽을 수 없음"
   elif [ "$RESTART" = systemd ]; then
@@ -52,8 +62,9 @@ check() {
       *) die "Restart=$restart 라 종료 후 다시 뜨지 않음 (관리자에게 Restart=always 요청)" ;;
     esac
     grep -qF "$LIVE_JAR" <<<"$exec" || die "ExecStart가 $LIVE_JAR 를 쓰지 않음: $exec"
-    grep -qE "(profiles\.active=|SPRING_PROFILES_ACTIVE=)$PROFILE" <<<"$exec $env" \
-      || die "서비스가 $PROFILE 프로필을 켜지 않음 (ExecStart의 --spring.profiles.active 또는 Environment 확인)"
+    profiles=$(active_profiles "$exec" "$env")
+    [[ ",$profiles," == *",$PROFILE,"* ]] \
+      || die "서비스가 켜는 프로필이 '${profiles:-(없음)}'라 $PROFILE 이 아님 (ExecStart의 --spring.profiles.active 또는 Environment 확인)"
     # 1초 안에 죽는 jar를 100ms 간격으로 되살리면 10초에 5번 제한(StartLimitBurst)에 걸려 서비스가 멈춘다.
     # 그러면 sudo 없이는 다시 켤 수 없으므로 재시작 간격이 3초 이상인지 본다.
     [[ $delay =~ min || ( $delay =~ ^([0-9]+)s$ && ${BASH_REMATCH[1]} -ge 3 ) ]] \

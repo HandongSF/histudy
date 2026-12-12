@@ -95,7 +95,7 @@ RESTART=compose
 | `User=`가 배포 계정 | 자기 프로세스만 종료할 수 있음 |
 | `Restart=always` | 종료 후 다시 뜨게. `on-failure`도 동작하지만 강제 종료(`SIGKILL`)라 처리 중인 요청이 끊깁니다 |
 | `RestartSec=` 3초 이상 (예: 5) | 기본값(100ms)이면 바로 죽는 jar를 10초 안에 5번 되살리다 systemd가 포기하고, sudo 없이는 다시 켤 수 없습니다 |
-| `ExecStart`가 `LIVE_JAR`를 실행하고 `--spring.profiles.active=prod`(또는 `Environment=SPRING_PROFILES_ACTIVE=prod`) | 프로필이 꺼져 있으면 운영 설정을 읽지 않습니다 |
+| `ExecStart`가 `LIVE_JAR`를 실행하고 `--spring.profiles.active=prod`(또는 `-Dspring.profiles.active=prod`, `Environment=SPRING_PROFILES_ACTIVE=prod`) | 프로필이 꺼져 있으면 운영 설정을 읽지 않습니다. 여러 곳에 있으면 Spring과 같은 순서(`--` 인자 > `-D` > 환경 변수)로 실제 값을 판단하고, 목록에 `prod`가 정확히 있어야 합니다 |
 | `WorkingDirectory`에 `config/application-prod.yml` 존재 | CI jar에는 설정이 없어 Spring Boot가 실행 폴더의 `config/`에서 읽습니다. 없으면 기본값인 H2 메모리 DB로 '정상 기동'해 버립니다 |
 
 서비스가 멈춰 있으면(`MainPID` 없음) jar를 바꾸지 않고 멈춥니다.
