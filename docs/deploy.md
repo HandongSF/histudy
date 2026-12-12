@@ -22,48 +22,105 @@ Vite가 빌드 시점에 번들에 넣는 값입니다. 브라우저에 그대�
 
 `docker-compose.yml`은 같은 이름의 환경 변수를 빌드 인자로 넘깁니다.
 
-## 개발 서버 (자동)
+## 서버 배포
 
-`main`에 push되면 `ci.yml`이 검사를 마친 뒤 `deploy-dev.yml`을 호출해, self-hosted runner(`[self-hosted, HIStudy, dev]`)에서 다음을 실행합니다.
+push하면 개발 서버에, `vX.Y.Z` 태그(예: `v1.4.0`)를 붙이면 운영 서버에 배포됩니다. `v1.4.0-rc1`, `vtest`처럼 형식이 다른 태그는 아무것도 하지 않습니다. CI는 jar를 GitHub Release에 올리기만 하고, 각 서버가 사용자 crontab으로 새 버전을 가져가 바꿔 끼웁니다(`deploy/deploy.sh`). 외부에서 서버로 들어가는 접속, self-hosted runner, sudo가 모두 필요 없습니다.
 
-1. `docker compose build`로 이미지를 빌드합니다. 실패하면 실행 중인 컨테이너는 그대로 둡니다.
-2. `docker compose up -d --no-build`로 컨테이너를 교체합니다.
-3. `histudy-be:sha-*` 이미지 중 방금 배포한 것과 최근 2개만 남기고 지웁니다. 다른 태그와 다른 서비스 이미지는 건드리지 않습니다.
+```
+main push → CI 검사 → release.yml → Release "dev"(프리릴리스)의 jar 교체 → 개발 서버가 2분 안에 가져감
+vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리스) → 운영 서버가 2분 안에 가져감
+```
 
-롤백은 남아 있는 이미지로 `IMAGE_TAG=sha-<커밋> docker compose up -d --no-build`를 실행합니다.
+- `backend/`, `frontend/` 또는 공통 빌드 파일(`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `ci.yml`, `release.yml`)이 바뀐 `main` push만 개발 빌드를 올립니다. 검사 잡이 하나라도 실패하면 올리지 않습니다.
+- 태그는 `main`에 있고 `CI result`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
+- 운영 서버는 버전 번호가 아니라 **가장 나중에 만든 릴리스**를 가져갑니다. `v1.4.0` 뒤에 그보다 예전 커밋에 `v1.3.1`을 붙이면 운영이 `v1.3.1`로 내려가므로, 태그는 항상 최신 `main` 커밋에 붙입니다.
+- Environment 변수 `VITE_CLIENT_ID`가 비어 있으면 빌드가 실패합니다(빈 값으로 빌드하면 Google 로그인이 깨지므로).
+- jar에는 비밀 값이 없습니다. 서버별 `application-<profile>.yml`은 서버에 둡니다.
+- 각 Release에는 `histudy.jar`와 `version.txt`(`<버전> <sha256>`)가 있습니다. 서버는 체크섬이 맞을 때만 배포합니다.
 
-- `backend/`, `frontend/` 또는 공통 빌드 파일(`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `ci.yml`, `deploy-dev.yml`)이 바뀐 경우에만 배포합니다. 문서만 바뀐 커밋은 배포하지 않습니다.
-- 검사 잡이 하나라도 실패하면 배포하지 않습니다.
-- Actions 탭에서 `Deploy Dev`를 수동 실행(`workflow_dispatch`)할 수도 있습니다.
+### 서버 명령
 
-새 저장소에서 처음 켤 때 필요한 설정:
+서버에서 `deploy/` 폴더의 `deploy.sh`를 실행합니다(로컬에서는 `ssh -t <서버> <경로>/deploy.sh --rollback` 처럼 한 줄로).
+
+| 명령 | 동작 |
+|---|---|
+| `--poll` | crontab이 2분마다 실행. 새 버전이 있으면 받아서 교체 → 재시작 → 헬스체크. 실패하면 이전 버전으로 되돌리고 자동 배포를 보류 |
+| `--rollback` | 직전 버전으로 되돌리고 자동 배포를 보류 |
+| `<버전>` | 특정 버전으로 교체하고 자동 배포를 보류. 운영은 `v` 태그, 개발은 받아 둔 버전만 |
+| `--resume` | 보류를 풀고 최신 버전으로 배포 |
+| `--check` | 설정만 점검 |
+
+최근 5개 버전의 jar를 서버의 `releases/`에 남기므로 롤백은 다운로드 없이 재시작 시간(1분 안팎)이면 끝납니다. 단, **DB 스키마는 되돌아가지 않습니다**(`ddl-auto: update`). 학기 중에는 nullable 컬럼·새 테이블 추가처럼 이전 버전과 함께 동작하는 변경만 내보내고, 삭제·이름 변경은 두 번에 나눠 배포합니다.
+
+### 서버 준비 (처음 한 번)
+
+공통: `deploy/deploy.sh`를 서버의 배포 폴더(예: `~/histudy-deploy/`)에 복사하고, 같은 폴더에 `deploy.env`를 만든 뒤 `--check`가 통과하면 crontab에 등록합니다. 이 저장소에서 `deploy/`의 파일이 바뀌면 서버에 다시 복사해야 합니다(자동으로 갱신되지 않음). 서버의 사본이 저장소와 같은지는 `sha256sum deploy.sh`로 비교합니다. `deploy.env`와 서버 설정 파일(`application-*.yml`)은 저장소에 올리지 않습니다(`.gitignore`에 등록됨).
+
+`deploy.env`에서 쓰는 값:
+
+| 이름 | 기본값 | 설명 |
+|---|---|---|
+| `CHANNEL` | (필수) | `dev` 또는 `prod`. 어느 Release를 가져갈지 |
+| `RESTART` | `systemd` | `systemd`(운영) 또는 `compose`(개발) |
+| `LIVE_JAR` | (systemd에서 필수) | 서비스 `ExecStart`가 실행하는 jar 경로 |
+| `HEALTH_URL` | `http://localhost:${HOST_PORT:-8080}/` | 재시작 후 확인할 주소 |
+| `SERVICE`, `PROFILE`, `COMPOSE_FILE` | `histudy`, `CHANNEL`과 같음, `./compose.dev.yml` | 서비스 이름, 확인할 Spring 프로필, compose 파일. compose 파일을 다른 곳에 두어도 그 안의 상대 경로(`./live`)는 배포 폴더 기준으로 풀립니다 |
+
+`deploy.env`의 값은 `docker compose`에도 그대로 전달되므로, 개발 서버의 `ACTIVE_PROFILE`, `HOST_PORT`, `CONFIG_PATH`, `ROOT_LOG_LEVEL` 등도 여기에 적습니다.
+
+아직 그 채널의 릴리스가 없으면(운영은 첫 `vX.Y.Z` 전) `--poll`은 아무것도 하지 않고 끝나므로, crontab은 첫 릴리스 전에 등록해 두어도 됩니다.
+
+```bash
+crontab -e
+*/2 * * * * $HOME/histudy-deploy/deploy.sh --poll >> $HOME/histudy-deploy/deploy.log 2>&1
+```
+
+**개발 서버** (Docker): `deploy/compose.dev.yml`도 같은 폴더에 복사합니다. 기존 컨테이너와 볼륨(`histudy-be_*`)을 그대로 이어받고, 설정은 지금처럼 `/etc/histudy-be/`를 마운트합니다.
+
+```bash
+# deploy.env
+CHANNEL=dev
+RESTART=compose
+```
+
+- 컨테이너는 기존 이미지의 `app` 사용자와 같은 uid 999로 실행되어 기존 볼륨 파일을 씁니다. 전환 전에 `docker run --rm --entrypoint id histudy-be:latest app`으로 uid가 999인지 확인합니다. 다르면 `compose.dev.yml`의 `user:`를 맞춥니다.
+- 첫 `--poll`은 실행 중인 기존 컨테이너에서 jar(`/webapp/app.jar`)를 꺼내 `initial`로 보관한 뒤 컨테이너를 교체합니다. 그래서 첫 배포가 실패해도 기존 버전으로 돌아갑니다. 전환은 crontab 등록 전에 `--poll`을 손으로 한 번 실행해 확인합니다.
+- 기존 컨테이너가 없는 새 서버는 되돌릴 대상이 없어 배포를 거부합니다. Release의 jar를 먼저 `live/`에 받아 두면 그것을 `initial`로 씁니다.
+
+  ```bash
+  cd ~/histudy-deploy && mkdir -p live && curl -fL -o live/histudy.jar https://github.com/HandongSF/histudy/releases/download/dev/histudy.jar && chmod 644 live/histudy.jar
+  ```
+
+**운영 서버** (systemd, sudo 없음): 서비스 프로세스를 종료하면 systemd가 다시 띄우는 방식으로 재시작합니다. `--check`가 아래 조건을 모두 확인하고, 하나라도 어긋나면 배포하지 않습니다. 유닛 수정이 필요하면 관리자에게 한 번 요청합니다.
+
+| 조건 | 이유 |
+|---|---|
+| `User=`가 배포 계정 | 자기 프로세스만 종료할 수 있음 |
+| `Restart=always` | 종료 후 다시 뜨게. `on-failure`도 동작하지만 강제 종료(`SIGKILL`)라 처리 중인 요청이 끊깁니다 |
+| `RestartSec=` 3초 이상 (예: 5) | 기본값(100ms)이면 바로 죽는 jar를 10초 안에 5번 되살리다 systemd가 포기하고, sudo 없이는 다시 켤 수 없습니다 |
+| `ExecStart`가 `LIVE_JAR`를 실행하고 `--spring.profiles.active=prod`(또는 `-Dspring.profiles.active=prod`, `Environment=SPRING_PROFILES_ACTIVE=prod`) | 프로필이 꺼져 있으면 운영 설정을 읽지 않습니다. 여러 곳에 있으면 Spring과 같은 순서(`--` 인자 > `-D` > 환경 변수)로 실제 값을 판단하고, 목록에 `prod`가 정확히 있어야 합니다 |
+| `WorkingDirectory`에 `config/application-prod.yml` 존재 | CI jar에는 설정이 없어 Spring Boot가 실행 폴더의 `config/`에서 읽습니다. 없으면 기본값인 H2 메모리 DB로 '정상 기동'해 버립니다 |
+
+서비스가 멈춰 있으면(`MainPID` 없음) jar를 바꾸지 않고 멈춥니다.
+
+```bash
+# deploy.env
+CHANNEL=prod
+LIVE_JAR=<서비스 ExecStart가 실행하는 jar의 절대 경로>
+```
+
+### GitHub 설정
 
 | 종류 | 이름 | 비고 |
 |---|---|---|
-| Environment `dev` variables | `VITE_CLIENT_ID`, `VITE_BACK_FILE_BASE_URL`(이미지 경로를 쓰는 경우) | `VITE_PUBLIC_URL`, `VITE_BACK_BASE_URL`은 빈 값이어야 하므로 워크플로가 넘기지 않습니다 |
-| Variables (선택) | `DEPLOY_HOST_PORT`, `DEPLOY_ACTIVE_PROFILE`, `DEPLOY_CONFIG_PATH`, `DEPLOY_IMAGE_NAME`, `DEPLOY_COMPOSE_PROJECT_NAME` | 기본값은 워크플로 참고 |
-| Self-hosted runner | 라벨 `HIStudy`, `dev` | 기존 `histudy-be` 저장소의 runner를 이 저장소(또는 조직)로 다시 등록 |
+| Environment `dev`, `prod` variables | `VITE_CLIENT_ID`, `VITE_BACK_FILE_BASE_URL`(이미지 경로를 쓰는 경우) | 브라우저에 노출되는 공개 값. `VITE_PUBLIC_URL`, `VITE_BACK_BASE_URL`은 빈 값이어야 하므로 넘기지 않습니다 |
+| Environment `prod` (선택) | Required reviewers | 태그 push 후 승인해야 운영 빌드가 올라갑니다 |
 
-Compose 프로젝트 이름은 기본값 `histudy-be`로 고정되어 있어, 기존 저장소에서 만든 컨테이너와 볼륨(`histudy-be_webapp_images` 등)을 그대로 사용합니다.
-
-## 운영 서버 (수동)
-
-운영 서버는 온프레미스이며 워크플로로 배포하지 않습니다. 개발 서버와 같은 이미지를 운영 서버에서 빌드합니다.
+### 로컬에서 통합 이미지·jar 만들기
 
 ```bash
-git clone https://github.com/HandongSF/histudy.git && cd histudy
-git checkout <배포할 태그 또는 커밋>
-
-export COMPOSE_PROJECT_NAME=histudy-be
-export ACTIVE_PROFILE=prod CONFIG_PATH=/etc/histudy-be/ IMAGE_TAG=<태그>
-export VITE_CLIENT_ID=...   # 운영 값. VITE_PUBLIC_URL, VITE_BACK_BASE_URL은 비워 둠
-docker compose up -d --build
-```
-
-이미지 없이 jar만 필요하면 빌드 단계까지만 실행해 꺼냅니다.
-
-```bash
-docker build --target builder --build-arg VITE_CLIENT_ID=... -t histudy-builder .
+docker compose up --build          # 배포 결과와 같은 환경을 로컬에서 확인
+docker build --target builder --build-arg VITE_CLIENT_ID=... -t histudy-builder .   # jar만 필요할 때
 docker create --name histudy-jar histudy-builder
 docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 ```
@@ -79,9 +136,9 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 | `Frontend build` | 프런트엔드 변경 | 타입 체크와 빌드 |
 | `Frontend E2E` | 프런트엔드 변경 + `E2E_ENABLED=true` | Playwright. secrets `NODE_ENV`, `VITE_BACK_BASE_URL`, `VITE_PUBLIC_URL` 필요 |
 | `CI result` | 항상 | 위 잡 중 실패가 있으면 실패. 브랜치 보호의 필수 체크로 이 잡 하나만 지정합니다 |
-| `Deploy dev` | `main` push + 영역 변경 + 검사 통과 | `deploy-dev.yml` 호출 (위 "개발 서버" 참고) |
+| `Release dev build` | `main` push + 영역 변경 + 검사 통과 | `release.yml` 호출 (위 "서버 배포" 참고) |
 
-워크플로를 고친 뒤에는 `actionlint`로 검사합니다. self-hosted runner 라벨은 `.github/actionlint.yaml`에 등록되어 있습니다.
+워크플로를 고친 뒤에는 `actionlint`로 검사합니다.
 
 ## 로컬에서 프런트엔드 개발
 

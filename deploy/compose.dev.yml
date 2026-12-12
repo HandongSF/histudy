@@ -1,0 +1,35 @@
+# Dev server: runs the CI-built jar that deploy.sh puts in ./live, instead of
+# building an image on the server. Keep the environment in sync with the root
+# docker-compose.yml. The project name stays "histudy-be" so the existing
+# container is replaced and its volumes (images, logs) are reused.
+name: ${COMPOSE_PROJECT_NAME:-histudy-be}
+
+services:
+  histudy-be:
+    image: eclipse-temurin:17-jre-jammy
+    restart: unless-stopped
+    # uid/gid of the "app" user in the former image, which owns the existing volume files.
+    user: "999:999"
+    working_dir: /webapp
+    entrypoint: ["java", "-jar", "/webapp/live/histudy.jar"]
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${ACTIVE_PROFILE:-dev}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/webapp/config/application-${ACTIVE_PROFILE:-dev}.yml
+      LOG_PATH: /webapp/log
+      ROOT_LOG_LEVEL: ${ROOT_LOG_LEVEL:-INFO}
+      LOGBACK_ROLLINGPOLICY_MAX_HISTORY: ${LOGBACK_ROLLINGPOLICY_MAX_HISTORY:-30}
+      LOGBACK_ROLLINGPOLICY_MAX_FILE_SIZE: ${LOGBACK_ROLLINGPOLICY_MAX_FILE_SIZE:-100MB}
+      LOGBACK_ROLLINGPOLICY_TOTAL_SIZE_CAP: ${LOGBACK_ROLLINGPOLICY_TOTAL_SIZE_CAP:-2GB}
+      WEBHOOK_DISCORD_TIMEOUT_MS: ${WEBHOOK_DISCORD_TIMEOUT_MS:-3000}
+    volumes:
+      - ${CONFIG_PATH:-/etc/histudy-be/}:/webapp/config/:ro
+      # A directory, not the file: deploy.sh swaps the jar with mv.
+      - ./live:/webapp/live:ro
+      - webapp_images:/webapp/image
+      - webapp_logs:/webapp/log
+
+volumes:
+  webapp_images:
+  webapp_logs:
