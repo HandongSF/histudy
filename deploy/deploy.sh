@@ -94,8 +94,10 @@ check_jar() {
     if [[ $LIVE_JAR == $tok ]]; then pat=$tok; break; fi
   done < <(grep -oE '[^ ;=()]+\.jar' <<<"$1")
   [ -n "$pat" ] || die "ExecStart가 $LIVE_JAR 를 실행하지 않음: $1"
-  [ -f "$LIVE_JAR" ] || die "$LIVE_JAR 가 없음 (처음이면 지금 실행 중인 jar의 이름을 이것으로 바꿀 것)"
+  # 배포 기록이 있으면 배포·롤백이 LIVE_JAR를 다시 놓으므로 처음 실행할 때만 요구한다.
+  [ -f "$LIVE_JAR" ] || [ -n "$(current)" ] || die "$LIVE_JAR 가 없음 (처음이면 지금 실행 중인 jar의 이름을 이것으로 바꿀 것)"
   for f in $pat; do
+    [ -e "$f" ] || continue   # 맞는 파일이 없으면 패턴이 그대로 남는다
     [ "$f" = "$LIVE_JAR" ] || die "$pat 에 맞는 파일이 $LIVE_JAR 말고도 있음: $f (지우거나 옮길 것)"
   done
 }
