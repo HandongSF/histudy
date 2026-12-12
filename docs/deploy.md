@@ -67,6 +67,8 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 
 `deploy.env`의 값은 `docker compose`에도 그대로 전달되므로, 개발 서버의 `ACTIVE_PROFILE`, `HOST_PORT`, `CONFIG_PATH`, `ROOT_LOG_LEVEL` 등도 여기에 적습니다.
 
+아직 그 채널의 릴리스가 없으면(운영은 첫 `vX.Y.Z` 전) `--poll`은 아무것도 하지 않고 끝나므로, crontab은 첫 릴리스 전에 등록해 두어도 됩니다.
+
 ```bash
 crontab -e
 */2 * * * * $HOME/histudy-deploy/deploy.sh --poll >> $HOME/histudy-deploy/deploy.log 2>&1

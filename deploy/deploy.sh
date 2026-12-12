@@ -108,8 +108,16 @@ activate() { mkdir -p "$(dirname "$LIVE_JAR")" && install -m 644 "$1" "$LIVE_JAR
 
 # $1의 version.txt를 읽어 ver를 정하고, 처음 보는 버전이면 jar를 받아 체크섬을 검증한다.
 fetch() {
-  local url=$1 sum tmp
-  read -r ver sum < <(curl -fsSL --max-time 30 "$url/version.txt") || die "version.txt를 받지 못함: $url"
+  local url=$1 sum tmp res code
+  res=$(curl -sSL --max-time 30 -w '\n%{http_code}' "$url/version.txt") || die "version.txt를 받지 못함: $url"
+  code=${res##*$'\n'}
+  if [ "$code" = 404 ] && [ "$url" = "$(latest_url)" ]; then
+    # 이 채널의 첫 릴리스(운영은 첫 vX.Y.Z) 전. crontab 로그를 2분마다 채우지 않게 poll은 조용히 끝낸다.
+    [ "$mode" = --poll ] && exit 0
+    die "아직 $CHANNEL 릴리스가 없음: $url"
+  fi
+  [ "$code" = 200 ] || die "version.txt를 받지 못함 (HTTP $code): $url"
+  read -r ver sum <<<"${res%$'\n'*}" || true
   [[ $ver =~ ^[A-Za-z0-9._-]+$ && $sum =~ ^[0-9a-f]{64}$ ]] || die "version.txt 형식이 잘못됨: $url"
   if [ -f "$releases/$ver.jar" ] && echo "$sum  $releases/$ver.jar" | sha256sum -c --quiet - >/dev/null 2>&1; then return 0; fi
   tmp=$(mktemp "$releases/.download.XXXXXX")
@@ -154,6 +162,7 @@ prune() {
 }
 
 [ $# -eq 1 ] || die "사용법: $0 --check | --poll | --rollback | --resume | <버전>"
+mode=$1
 mkdir -p "$releases"
 exec 9>"$base/.deploy.lock"
 if ! flock -n 9; then
