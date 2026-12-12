@@ -98,7 +98,7 @@ restart_and_check() {
       [ "$(prop ActiveState)" != failed ] || return 1   # systemd가 재시작을 포기함
       new=$(prop MainPID); { [ "$new" != 0 ] && [ "$new" != "$old" ]; } || continue
     fi
-    if curl -fsS -o /dev/null --max-time 5 "$HEALTH_URL"; then log "기동 확인"; return 0; fi
+    if curl -fs -o /dev/null --max-time 5 "$HEALTH_URL"; then   # 기동 중 연결 실패는 로그에 남기지 않음 log "기동 확인"; return 0; fi
   done
   return 1
 }
