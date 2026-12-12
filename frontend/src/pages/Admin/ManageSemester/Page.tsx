@@ -47,7 +47,7 @@ export default function ManageSemesterPage() {
          setYear(new Date().getFullYear());
          setSemester('SPRING');
          toast.success('학기가 생성되었습니다.');
-         semestersRefetch();
+         void semestersRefetch();
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '학기 생성에 실패하였습니다.'));
       }
@@ -64,7 +64,7 @@ export default function ManageSemesterPage() {
       try {
          await setCurrentSemester(accademyTermId);
          toast.success('현재 설정 학기가 변경되었습니다.');
-         semestersRefetch();
+         void semestersRefetch();
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '학기 설정에 실패하였습니다.'));
       }
