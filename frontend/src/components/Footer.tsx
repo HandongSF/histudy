@@ -8,7 +8,7 @@ export default function Footer() {
                <div className="flex items-center gap-1">© Handong Software Foundation</div>
 
                <div className="flex items-center gap-6">
-                  <span>Developed by 한시온, 오인혁, 김용현</span>
+                  <span>{import.meta.env.VITE_APP_VERSION || 'dev'}</span>
                   <a
                      href="https://github.com/HandongSF"
                      target="_blank"
