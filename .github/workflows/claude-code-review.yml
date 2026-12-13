@@ -36,8 +36,8 @@ jobs:
       review: ${{ steps.review.outputs.id }}
       autofix: ${{ steps.review.outputs.autofix }}
     permissions:
-      contents: read
-      pull-requests: write # only to turn auto-merge off below; Claude posts and enables it with the Claude app token
+      contents: write # with pull-requests: write, only to turn auto-merge off below (verified on #12);
+      pull-requests: write # Claude posts reviews and enables auto-merge with the Claude app token
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
