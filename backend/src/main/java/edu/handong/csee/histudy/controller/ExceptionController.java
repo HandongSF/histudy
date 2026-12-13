@@ -82,6 +82,8 @@ public class ExceptionController {
     return createErrorResponse(HttpStatus.BAD_REQUEST, "Invalid request format", request);
   }
 
+  // CONTENT_TOO_LARGE would change the "error" reason phrase clients receive.
+  @SuppressWarnings("deprecation")
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ResponseEntity<ExceptionResponse> handleMaxUploadSizeExceeded(
       MaxUploadSizeExceededException e, WebRequest request) {

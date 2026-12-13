@@ -41,6 +41,8 @@ public class UserService {
     return userRepository.findUserByNameOrSidOrEmail(keyword.get());
   }
 
+  // Legacy v1 application API keeps its deprecated response shape.
+  @SuppressWarnings("deprecation")
   public ApplyFormDto apply(
       LegacyStudyApplicationCommand command, String email, AuditContext context) {
     Objects.requireNonNull(context, "context must not be null");

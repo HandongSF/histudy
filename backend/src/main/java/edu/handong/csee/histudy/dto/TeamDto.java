@@ -56,6 +56,8 @@ public class TeamDto {
     }
   }
 
+  // The matching response still returns unmasked UserMatching; switching changes the API.
+  @SuppressWarnings("deprecation")
   @Getter
   @NoArgsConstructor(access = AccessLevel.PRIVATE)
   public static class TeamMatching {

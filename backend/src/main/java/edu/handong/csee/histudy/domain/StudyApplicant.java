@@ -3,6 +3,7 @@ package edu.handong.csee.histudy.domain;
 import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
@@ -48,12 +49,11 @@ public class StudyApplicant extends BaseTime {
     return applicant;
   }
 
-  public void changeStatusIfReceivedBy(
-      User user, Function<StudyPartnerRequest, RequestStatus> changeStatus) {
+  public void changeStatusIfReceivedBy(User user, Consumer<StudyPartnerRequest> changeStatus) {
     this.partnerRequests.stream()
         .filter(request -> request.isReceivedBy(user))
         .findFirst()
-        .ifPresent(changeStatus::apply);
+        .ifPresent(changeStatus);
   }
 
   private StudyApplicant(AcademicTerm academicTerm, User user) {

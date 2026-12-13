@@ -30,6 +30,8 @@
 ## 빠른 명령어
 
 - 앱 실행: `./gradlew bootRun`
+- 전체 검사: `./gradlew clean check` (javac 경고는 오류, Error Prone, google-java-format 검사, 테스트)
+- 포맷 적용: `./gradlew spotlessApply` (Java 파일을 고친 뒤 실행)
 - 테스트 실행: `./gradlew clean test`
 - 성능 테스트 실행: `./gradlew perfTest`
 - 커버리지 생성: `./gradlew clean test jacocoTestReport`

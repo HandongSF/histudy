@@ -156,7 +156,7 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 | 잡 | 실행 조건 | 내용 |
 |---|---|---|
 | `Detect changes` | 항상 | `backend/`, `frontend/`, `deploy/` 변경 여부 판단. `Dockerfile` 등 공통 빌드 파일이 바뀌면 모두 검사 |
-| `Backend test` | 백엔드 변경 | `./gradlew clean test` |
+| `Backend check` | 백엔드 변경 | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
 | `Frontend check` | 프런트엔드 변경 | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
 | `Deploy script check` | `deploy/` 변경 | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
 | `Frontend E2E` | 프런트엔드 변경 + `E2E_ENABLED=true` | Playwright. secrets `NODE_ENV`, `VITE_BACK_BASE_URL`, `VITE_PUBLIC_URL` 필요 |
