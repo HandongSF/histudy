@@ -27,7 +27,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Shared build files and workflows count as both areas; no base (workflow_dispatch) checks everything.
+      # Shared build files and ci.yml itself count as both areas; no base (workflow_dispatch) checks everything.
       - name: Diff against base
         id: diff
         env:
@@ -39,7 +39,7 @@ jobs:
           else
             files=$'backend/\nfrontend/'
           fi
-          shared='Dockerfile|\.dockerignore|docker-compose\.yml|\.github/workflows/'
+          shared='Dockerfile|\.dockerignore|docker-compose\.yml|\.github/workflows/ci\.yml$'
           for area in backend frontend; do
             if grep -qE "^($area/|$shared)" <<<"$files"; then hit=true; else hit=false; fi
             echo "$area=$hit" | tee -a "$GITHUB_OUTPUT"
