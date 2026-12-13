@@ -1,7 +1,7 @@
 ---
 name: pr-review
 description: 리뷰 워크플로(claude-code-review.yml)가 PR 변경분을 증분 리뷰하고 단일 PR 리뷰로 게시할 때 사용합니다. 공식 code-review 플러그인을 고친 버전입니다.
-allowed-tools: Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/reviews:*), Bash(gh pr merge:*), Bash(gh api -X PATCH repos/*/issues/comments/*:*)
+allowed-tools: Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/reviews:*), Bash(gh pr merge:*), Bash(gh api repos/*/issues/*/comments -f body=*), Bash(gh api -X PATCH repos/*/issues/comments/*)
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,7 @@ commit c976f697a0dd0ea98e9836908c6954f490674239). Changes from it:
 - Rules come from AGENTS.md (CLAUDE.md imports it) and .claude/skills/review/SKILL.md.
 - Rates each issue CRITICAL/HIGH/MEDIUM/LOW and posts inline threads for CRITICAL to MEDIUM only.
 - Posts one PR review with inline comments (starting with the marker), even without issues.
-- Rewrites the workflow's "reviewing" PR comment into a decision-focused summary; code details stay in the review.
+- Posts a "reviewing" PR comment first (one per PR, reused) and turns it into a decision-focused summary; code details stay in the review.
 - Optionally turns on auto-merge, which must be done with the Claude app token.
 - Writes in Korean.
 -->
@@ -22,7 +22,7 @@ Provide a code review for the given pull request range.
 
 Arguments: $ARGUMENTS
 
-The arguments are, in order: `REPO PR HEAD_SHA RANGE SUMMARY_COMMENT_ID`, optionally followed by `--auto-merge`. The PR branch is checked out in the current directory.
+The arguments are, in order: `REPO PR HEAD_SHA RANGE SUMMARY_COMMENT_ID`, optionally followed by `--auto-merge`. SUMMARY_COMMENT_ID is `new` when the PR has no summary comment yet. The PR branch is checked out in the current directory.
 
 **Agent assumptions (applies to all agents and subagents):**
 - All tools are functional and will work without error. Do not test tools or make exploratory calls. Make sure this is clear to every subagent that is launched.
@@ -30,6 +30,15 @@ The arguments are, in order: `REPO PR HEAD_SHA RANGE SUMMARY_COMMENT_ID`, option
 - The change under review is `git diff RANGE` (with `git log RANGE` for commit messages). Code outside RANGE is pre-existing.
 
 To do this, follow these steps precisely:
+
+0. Before anything else, mark the review as in progress with this body (`<short sha>` is the first 7 characters of HEAD_SHA):
+
+   ```
+   <!-- claude-review-summary -->
+   🔍 Claude가 `<short sha>`까지의 변경을 리뷰하는 중입니다. 끝나면 이 코멘트가 요약으로 바뀝니다.
+   ```
+
+   If SUMMARY_COMMENT_ID is `new`, post it with `gh api repos/REPO/issues/PR/comments -f body='...' --jq .id` and use the printed id as SUMMARY_COMMENT_ID from here on. Otherwise replace that comment with `gh api -X PATCH repos/REPO/issues/comments/SUMMARY_COMMENT_ID -f body='...'`.
 
 1. Launch a haiku agent to return a list of file paths (not their contents) for all relevant rule files including:
    - The root `AGENTS.md` and `.claude/skills/review/SKILL.md`
