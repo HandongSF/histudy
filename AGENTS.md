@@ -29,7 +29,8 @@ HIStudy 모노레포의 탐색 레이어입니다. 저장소 전반의 구조와
 
 ## 빠른 명령어
 
-- 백엔드 테스트: `cd backend && ./gradlew clean test`
+- 백엔드 검사(컴파일·Error Prone·포맷·테스트): `cd backend && ./gradlew clean check`
+- 백엔드 포맷 적용: `cd backend && ./gradlew spotlessApply`
 - 프런트엔드 검사(타입·린트·포맷)와 빌드: `cd frontend && pnpm verify && pnpm build`
 - 프런트엔드 포맷 적용: `cd frontend && pnpm format`
 - 프런트엔드 E2E: `cd frontend && pnpm test` (`.env.test` 필요)
