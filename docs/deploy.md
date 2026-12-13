@@ -151,20 +151,17 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 
 ## CI
 
-`.github/workflows/ci.yml`은 변경된 영역만 검사합니다. PR, `main` push, 머지 큐(`merge_group`)에서 돕니다.
+`.github/workflows/ci.yml`은 PR, `main` push, 머지 큐(`merge_group`)마다 모든 영역을 검사합니다. 바뀐 영역만 고르지 않는 대신 워크플로를 단순하게 둡니다(검사는 2분 안쪽).
 
-| 잡 | 실행 조건 | 내용 |
-|---|---|---|
-| `Detect changes` | 항상 | `backend/`, `frontend/`, `deploy/`, `.github/workflows/` 변경 여부 판단. `Dockerfile` 등 공통 빌드 파일이 바뀌면 모두 검사 |
-| `Backend check` | 백엔드 변경 | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
-| `Frontend check` | 프런트엔드 변경 | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
-| `Deploy script check` | `deploy/` 변경 | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
-| `Workflow lint` | 워크플로 변경 | actionlint(셸 스크립트는 shellcheck 포함). 설정은 `.github/actionlint.yaml` |
-| `Frontend E2E` | 프런트엔드 변경 + `E2E_ENABLED=true` | Playwright. secrets `NODE_ENV`, `VITE_BACK_BASE_URL`, `VITE_PUBLIC_URL` 필요 |
-| `ci-gate` | 항상 | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
-| `Release dev build` | `main` push + 영역 변경 + 검사 통과 | `release.yml` 호출 (위 "서버 배포" 참고) |
+| 잡 | 내용 |
+|---|---|
+| `Backend check` | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
+| `Frontend check` | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
+| `Deploy script check` | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
+| `ci-gate` | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
+| `Release dev build` | `main` push이고 검사가 통과하면 `release.yml` 호출 (위 "서버 배포" 참고). 문서만 바뀐 push도 게시되어 개발 서버가 재시작됩니다 |
 
-워크플로를 고친 뒤에는 로컬에서도 `actionlint`로 검사합니다.
+E2E(`pnpm test`)는 CI에서 돌지 않으니 로컬에서 실행합니다. 워크플로를 고친 뒤에는 `actionlint -ignore allow_fork_prs`로 검사합니다(actionlint가 이 액션 입력을 아직 모릅니다).
 
 ## PR 리뷰와 자동 머지
 

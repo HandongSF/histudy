@@ -1,5 +1,0 @@
-paths:
-  .github/workflows/claude.yml:
-    ignore:
-      # shortcut: actionlint's bundled metadata predates this claude-code-action@v1 input; drop when it catches up.
-      - 'input "allow_fork_prs" is not defined'
