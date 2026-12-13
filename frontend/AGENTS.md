@@ -28,6 +28,8 @@ HIStudy 웹 클라이언트의 탐색 레이어입니다. 저장소 공통 규�
 - pnpm 준비: `corepack enable` (`package.json`의 `packageManager`로 pnpm 8.15.9 사용. pnpm 9 이상은 lockfile을 거부함)
 - 의존성 설치: `pnpm install --frozen-lockfile`
 - 개발 서버: `pnpm start` (`http://localhost:3000`)
-- 타입 체크: `pnpm exec tsc --noEmit`
+- 검사: `pnpm verify` (TS 7 타입 체크, oxlint 타입 인식 린트, Prettier 검사)
+- 포맷 적용: `pnpm format` (파일을 고친 뒤 실행)
+- 타입 체크만: `pnpm typecheck`
 - 빌드: `pnpm build` (`VITE_PUBLIC_URL`이 정의되어 있어야 함. 루트 서빙이면 빈 값: `VITE_PUBLIC_URL= pnpm build`)
 - E2E 테스트: `pnpm test` (`.env.test` 필요)
