@@ -18,6 +18,8 @@ env:
   # Starts the body of every review this workflow posts (also written in the pr-review skill). Thread replies are reviews too (pointing at
   # the head when posted), so the marker is what tells our reviews apart from them.
   REVIEW_MARKER: '<!-- claude-review -->'
+  # Starts the one PR comment that says "reviewing" during a run and holds the decision summary after.
+  SUMMARY_MARKER: '<!-- claude-review-summary -->'
 
 # Runs of one PR never overlap and are not cancelled: the autofix push itself starts the next run,
 # which must wait for this one to reply to and resolve its threads. A run whose head is stale skips.
@@ -96,6 +98,24 @@ jobs:
           first=false; [ -n "$prev" ] || first=true
           { echo "skip=false"; echo "range=$range"; echo "first=$first"; } >> "$GITHUB_OUTPUT"
 
+      # One comment per PR, posted with GITHUB_TOKEN so the last step below can always fix it up;
+      # Claude replaces the text with the decision summary when the review is done.
+      - name: Mark review in progress
+        id: progress
+        if: steps.scope.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          body="$SUMMARY_MARKER
+          🔍 Claude가 \`${HEAD_SHA:0:7}\`까지의 변경을 리뷰하는 중입니다. 끝나면 이 코멘트가 요약으로 바뀝니다."
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" --jq .id)
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
       # The review prompt is the pr-review skill (the official code-review plugin, adapted). Use the
       # default branch's copy so a PR cannot change how it is reviewed. This job never commits.
       - name: Pin review skill
@@ -113,11 +133,11 @@ jobs:
           # --auto-merge on the PR's first review only; Claude enables it, since auto-merge enabled
           # with GITHUB_TOKEN never entered the merge queue.
           prompt: >-
-            /pr-review ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }}
+            /pr-review ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }} ${{ steps.progress.outputs.id }}
             ${{ (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && '--auto-merge' || '' }}
           claude_args: >-
             --model claude-opus-5-5
-            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash)"
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/${{ steps.progress.outputs.id }}:*)"
             --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
 
       # Fails the required check when Claude did not post, so a PR never merges unreviewed.
@@ -139,6 +159,18 @@ jobs:
           if [ "$comments" -gt 0 ] && [ "$fixes" -lt "$MAX_AUTOFIX" ]; then autofix=true; fi
           echo "review=$review comments=$comments autofix_rounds=$fixes autofix=$autofix"
           { echo "id=$review"; echo "autofix=$autofix"; } >> "$GITHUB_OUTPUT"
+
+      # Never leave "reviewing" behind when Claude failed or stopped before writing the summary.
+      - name: Close progress comment
+        if: always() && steps.progress.outputs.id != ''
+        env:
+          ID: ${{ steps.progress.outputs.id }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GITHUB_REPOSITORY/issues/comments/$ID" --jq .body | grep -q '리뷰하는 중'; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$ID" -f body="$SUMMARY_MARKER
+          ⚠️ \`${HEAD_SHA:0:7}\` 리뷰가 끝나지 않았습니다. 실패한 \`claude-review\` 잡을 다시 실행하세요." > /dev/null
+          fi
 
   # The push runs CI and the next incremental review (app-token pushes trigger workflows).
   # Threads it cannot fix stay open, and required thread resolution keeps the PR from merging.

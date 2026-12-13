@@ -1,7 +1,7 @@
 ---
 name: pr-review
 description: 리뷰 워크플로(claude-code-review.yml)가 PR 변경분을 증분 리뷰하고 단일 PR 리뷰로 게시할 때 사용합니다. 공식 code-review 플러그인을 고친 버전입니다.
-allowed-tools: Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/reviews:*), Bash(gh pr merge:*)
+allowed-tools: Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/reviews:*), Bash(gh pr merge:*), Bash(gh api -X PATCH repos/*/issues/comments/*:*)
 disable-model-invocation: true
 ---
 
@@ -11,7 +11,9 @@ commit c976f697a0dd0ea98e9836908c6954f490674239). Changes from it:
 - No skip step: the workflow decides what to review, and the required check needs a review on every head.
 - Reviews only REVIEW RANGE (incremental), not the whole PR.
 - Rules come from AGENTS.md (CLAUDE.md imports it) and .claude/skills/review/SKILL.md.
+- Rates each issue CRITICAL/HIGH/MEDIUM/LOW and posts inline threads for CRITICAL to MEDIUM only.
 - Posts one PR review with inline comments (starting with the marker), even without issues.
+- Rewrites the workflow's "reviewing" PR comment into a decision-focused summary; code details stay in the review.
 - Optionally turns on auto-merge, which must be done with the Claude app token.
 - Writes in Korean.
 -->
@@ -20,7 +22,7 @@ Provide a code review for the given pull request range.
 
 Arguments: $ARGUMENTS
 
-The arguments are, in order: `REPO PR HEAD_SHA RANGE`, optionally followed by `--auto-merge`. The PR branch is checked out in the current directory.
+The arguments are, in order: `REPO PR HEAD_SHA RANGE SUMMARY_COMMENT_ID`, optionally followed by `--auto-merge`. The PR branch is checked out in the current directory.
 
 **Agent assumptions (applies to all agents and subagents):**
 - All tools are functional and will work without error. Do not test tools or make exploratory calls. Make sure this is clear to every subagent that is launched.
@@ -62,7 +64,14 @@ To do this, follow these steps precisely:
 
 4. For each issue found in the previous step, launch parallel subagents to validate the issue. These subagents should get the PR title and description along with a description of the issue. The agent's job is to review the issue to validate that the stated issue is truly an issue with high confidence. For example, if an issue such as "variable is not defined" was flagged, the subagent's job would be to validate that is actually true in the code. Another example would be rule violations. The agent should validate that the rule that was violated is scoped for this file and is actually violated. Use Opus subagents for bugs and logic issues, and sonnet agents for rule violations.
 
-5. Filter out any issues that were not validated in step 4. This step will give us our list of high signal issues for our review.
+5. Filter out any issues that were not validated in step 4. Rate each remaining issue with one tier and drop LOW:
+
+   - **CRITICAL**: security holes, data loss or corruption, or a change that breaks the build, deploy or the app for everyone
+   - **HIGH**: definitely wrong behavior on a main path, compile or type errors, a broken API contract between backend and frontend
+   - **MEDIUM**: definitely wrong behavior on an edge or error path, or a clear `AGENTS.md` rule violation
+   - **LOW (MINOR)**: anything less (naming, style, small cleanups, speculative concerns). Do not post these anywhere.
+
+   What is left is the list of issues for our review.
 
 6. Post the review as ONE pull request review, even when there are no issues (it is the base of the next incremental review and what the workflow checks):
 
@@ -72,18 +81,32 @@ To do this, follow these steps precisely:
      -f body='<!-- claude-review -->
    <요약: 범위와 결론 한두 문장>' \
      -f 'comments[][path]=<파일 경로>' -F 'comments[][line]=<줄>' -f 'comments[][side]=RIGHT' \
-     -f 'comments[][body]=<지적>'
+     -f 'comments[][body]=**[CRITICAL|HIGH|MEDIUM]** <지적>'
    ```
 
-   - The body must start with the line `<!-- claude-review -->`.
+   - The body must start with the line `<!-- claude-review -->`. After it, summarize the code-level result: what RANGE covers and the issues by tier (or that there are none).
+   - Start each comment with its tier in bold, e.g. `**[HIGH]**`.
    - Add one `comments[]` group (path, line, side, body) per issue; none when there are no issues. `line` is the new-file line, and it must be a line added or changed in RANGE.
    - If GitHub answers 422, move each comment whose line is outside the diff to the nearest line changed in RANGE in the same file, and post again. Keep comments inline (a comment in the body opens no thread, so it cannot block the merge). Post exactly one review.
    - For each comment: give a brief description of the issue. For small, self-contained fixes, include a committable suggestion block. For larger fixes (6+ lines, structural changes, or changes spanning multiple locations), describe the issue and suggested fix without a suggestion block. Never post a committable suggestion UNLESS committing the suggestion fixes the issue entirely.
    - **IMPORTANT: Only post ONE comment per unique issue. Do not post duplicate comments.**
 
-7. If `--auto-merge` was given, run `gh pr merge PR --repo REPO --auto --squash` after the review is posted, whether or not there were issues (open threads keep the PR from merging).
+7. Replace the "reviewing" PR comment with a summary of the whole pull request (not only RANGE), from `gh pr view PR --repo REPO --json title,body,commits,files` and the step 2 summary:
 
-Use this list when evaluating issues in Steps 3 and 4 (these are false positives, do NOT flag):
+   ```
+   gh api -X PATCH repos/REPO/issues/comments/SUMMARY_COMMENT_ID -f body='<!-- claude-review-summary -->
+   ## 변경 요약
+   ...'
+   ```
+
+   - The body must start with the line `<!-- claude-review-summary -->`.
+   - Write it around decisions: what the PR changes and why, which approach it takes (and what it rules out, if the PR says so), and what it affects or risks for users, deploys or other areas.
+   - End with one line of review result: how many CRITICAL/HIGH/MEDIUM threads this review opened, or that it opened none, pointing to the review for details.
+   - No code details here: no file paths, line numbers, code snippets or per-issue explanations. Those belong only in the review body and inline threads.
+
+8. If `--auto-merge` was given, run `gh pr merge PR --repo REPO --auto --squash` after the review is posted, whether or not there were issues (open threads keep the PR from merging).
+
+Use this list when evaluating issues in Steps 3 to 5 (these are false positives, do NOT flag):
 
 - Pre-existing issues (outside RANGE)
 - Something that appears to be a bug but is actually correct
@@ -95,7 +118,7 @@ Use this list when evaluating issues in Steps 3 and 4 (these are false positives
 Notes:
 
 - Use gh CLI to interact with GitHub. Do not use web fetch.
-- Write the review body and comments in Korean.
+- Write the review body, comments and summary in Korean.
 - Cite and link each rule violation in its comment (e.g., link to the `AGENTS.md` rule).
 - When linking to code, use this format precisely, otherwise the Markdown preview won't render correctly: `https://github.com/REPO/blob/HEAD_SHA/path/to/file#L10-L15`
   - Requires the full git sha
