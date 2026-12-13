@@ -16,24 +16,6 @@ env:
   MAX_AUTOFIX: 1
 
 jobs:
-  enable-auto-merge:
-    name: Enable auto-merge
-    if: >-
-      github.event_name == 'pull_request' && github.event.action != 'synchronize' &&
-      !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      # The merge queue takes the PR once required checks pass and every review thread is resolved.
-      - name: Enable auto-merge
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
-
   claude-review:
     name: claude-review
     if: >-
@@ -47,14 +29,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: read
-      pull-requests: read # the steps below only read; Claude posts and pushes with the Claude app token
+      contents: write # with pull-requests: write, only for toggling auto-merge; Claude uses the Claude app token
+      pull-requests: write
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       BASE_REF: ${{ github.event.pull_request.base.ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
     steps:
       # The branch, not the merge ref, so that autofix commits can be pushed. Same-repo PRs only.
@@ -64,10 +47,29 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
+      # The action only gets its app token when this file matches the default branch, so a PR that
+      # changes it (three dots: changes on the PR side only) cannot be reviewed. Such PRs pass this check but lose auto-merge: a human reviews
+      # and merges them. Toggled here, not in a separate job, so that the two cannot race.
+      - name: Set auto-merge
+        id: gate
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "origin/$DEFAULT_BRANCH...HEAD" -- .github/workflows/claude-code-review.yml; then
+            echo "::warning::This PR changes the review workflow, which cannot review itself. Review and merge it by hand."
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto || true
+            echo "self=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "self=false" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event.action }}" != synchronize ]; then
+            # The merge queue takes the PR once required checks pass and every review thread is resolved.
+            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
+          fi
+
       # Reviews only what changed since Claude's last review on this PR. Falls back to the whole PR
       # when there is none, or when a force-push dropped the reviewed commit.
       - name: Find review range
         id: scope
+        if: steps.gate.outputs.self == 'false'
         run: |
           set -euo pipefail
           if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
