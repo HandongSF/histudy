@@ -25,7 +25,7 @@ HIStudy 웹 클라이언트의 탐색 레이어입니다. 저장소 공통 규�
 
 ## 빠른 명령어
 
-- pnpm 준비: `corepack enable` (`package.json`의 `packageManager`로 pnpm 8.15.9 사용. pnpm 9 이상은 lockfile을 거부함)
+- pnpm 준비: `corepack enable` (`package.json`의 `packageManager`로 pnpm 12.29.0 사용. 의존성 빌드 스크립트는 `pnpm-workspace.yaml`의 `allowBuilds`에 등록된 것만 실행됨)
 - 의존성 설치: `pnpm install --frozen-lockfile`
 - 개발 서버: `pnpm start` (`http://localhost:3000`)
 - 검사: `pnpm verify` (TS 7 타입 체크, oxlint 타입 인식 린트, Prettier 검사)
