@@ -40,3 +40,4 @@ HIStudy 모노레포의 탐색 레이어입니다. 저장소 전반의 구조와
 - 기존 두 저장소의 `main` 히스토리를 경로만 `backend/`, `frontend/` 아래로 옮겨 보존했습니다. `git log -- backend/<path>`, `git blame`이 통합 전의 커밋까지 추적됩니다.
 - 통합 전 커밋 메시지의 이슈와 PR 번호는 `HandongSF/histudy-be#N`, `HandongSF/histudy-fe#N` 형식으로 원본 저장소를 가리킵니다.
 - 원본 커밋 해시를 찾으려면 `docs/migration/`의 commit-map을 참고합니다.
+- 포맷만 바꾼 커밋은 `.git-blame-ignore-revs`에 등록합니다. GitHub blame은 자동으로 건너뛰고, 로컬은 `git config blame.ignoreRevsFile .git-blame-ignore-revs`를 한 번 설정합니다.
