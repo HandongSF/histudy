@@ -36,8 +36,8 @@ jobs:
       review: ${{ steps.review.outputs.id }}
       autofix: ${{ steps.review.outputs.autofix }}
     permissions:
-      contents: write # with pull-requests: write, only for toggling auto-merge; Claude uses the Claude app token
-      pull-requests: write
+      contents: read
+      pull-requests: write # only to turn auto-merge off below; Claude posts and enables it with the Claude app token
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -55,9 +55,9 @@ jobs:
           fetch-depth: 0
 
       # The action only gets its app token when this file matches the default branch, so a PR that
-      # changes it (three dots: changes on the PR side only) cannot be reviewed. Such PRs pass this check but lose auto-merge: a human reviews
-      # and merges them. Toggled here, not in a separate job, so that the two cannot race.
-      - name: Set auto-merge
+      # changes it (three dots: changes on the PR side only) cannot be reviewed. Such PRs pass this
+      # check without auto-merge: a human reviews and merges them.
+      - name: Detect review workflow change
         id: gate
         run: |
           set -euo pipefail
@@ -67,10 +67,6 @@ jobs:
             echo "self=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "self=false" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event.action }}" != synchronize ]; then
-            # The merge queue takes the PR once required checks pass and every review thread is resolved.
-            gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash
-          fi
 
       # Reviews only what changed since Claude's last review on this PR. Falls back to the whole PR
       # when there is none, or when a force-push dropped the reviewed commit.
@@ -126,9 +122,10 @@ jobs:
 
                본문은 반드시 `${{ env.REVIEW_MARKER }}` 줄로 시작합니다. 422 오류가 나면 줄 번호가 diff 밖인 지적을 같은 파일에서 이번 범위에 바뀐 가장 가까운 줄로 옮겨 인라인으로 다시 게시합니다(본문으로 옮기면 스레드가 없어 머지를 막지 못합니다). 리뷰는 반드시 하나만 게시합니다.
             4. 리뷰와 지적은 한국어로 씁니다.
+            ${{ github.event.action != 'synchronize' && format('5. 리뷰를 게시한 뒤 `gh pr merge {0} --auto --squash`를 실행해 자동 머지를 켭니다. 지적 여부와 관계없이 실행합니다(열린 스레드가 있으면 머지되지 않습니다).', env.PR) || '' }}
           claude_args: >-
             --model claude-opus-5-5
-            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*)"
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --auto --squash)"
             --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
 
       # Fails the required check when Claude did not post, so a PR never merges unreviewed.
