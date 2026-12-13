@@ -1,8 +1,10 @@
 name: Claude Code Review
 
-# Same-repo PRs: every push gets one incremental review (a single PR review with inline threads).
-# If that review opens threads, the autofix job fixes them, once per PR (MAX_AUTOFIX) so the
-# review/fix cycle cannot loop. Threads after that stay open for a human reviewer.
+# Same-repo PRs: every push gets one incremental review (a single PR review with inline threads),
+# written by the pr-review skill (the official code-review plugin, adapted).
+# If that review opens threads, the autofix job tries each of them once: it only handles the threads
+# of the review just posted. After MAX_AUTOFIX_STREAK autofix commits in a row (no human commit in
+# between) it stops, so review/fix cannot loop. Threads it leaves open stay for a human reviewer.
 # Fork PRs get neither automatic review nor auto-merge; a member asks for a review with @claude (claude.yml).
 on:
   pull_request:
@@ -11,18 +13,14 @@ on:
   merge_group:
 
 env:
-  # Header of autofix commits; also how earlier autofix rounds are counted.
+  # Header of autofix commits; also how the streak below is counted.
   AUTOFIX_COMMIT: 'fix: 자동 리뷰 지적 반영'
-  MAX_AUTOFIX: 1
-  # Starts the body of every review this workflow posts. Thread replies are reviews too (pointing at
+  MAX_AUTOFIX_STREAK: 2
+  # Starts the body of every review this workflow posts (also written in the pr-review skill). Thread replies are reviews too (pointing at
   # the head when posted), so the marker is what tells our reviews apart from them.
   REVIEW_MARKER: '<!-- claude-review -->'
-
-# Runs of one PR never overlap and are not cancelled: the autofix push itself starts the next run,
-# which must wait for this one to reply to and resolve its threads. A run whose head is stale skips.
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: false
+  # Starts the one PR comment that says "reviewing" during a run and holds the decision summary after.
+  SUMMARY_MARKER: '<!-- claude-review-summary -->'
 
 jobs:
   claude-review:
@@ -32,6 +30,11 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A new push stops the review of the old head; the next run reviews from the last posted review,
+    # so nothing is skipped. Autofix has its own group (below).
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     outputs:
       review: ${{ steps.review.outputs.id }}
       autofix: ${{ steps.review.outputs.autofix }}
@@ -95,6 +98,19 @@ jobs:
           first=false; [ -n "$prev" ] || first=true
           { echo "skip=false"; echo "range=$range"; echo "first=$first"; } >> "$GITHUB_OUTPUT"
 
+      # Claude posts the "reviewing" comment with the app token (only the action has it) and turns it
+      # into the summary. One comment per PR: later runs reuse it.
+      - name: Find summary comment
+        id: summary
+        if: steps.scope.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
+          echo "id=${id:-new}" >> "$GITHUB_OUTPUT"
+
+      # The review prompt is the pr-review skill (the official code-review plugin, adapted). The action
+      # restores .claude/ and AGENTS.md from the PR's base branch, so a PR cannot change how it is reviewed.
       - name: Review
         if: steps.scope.outputs.skip == 'false'
         uses: anthropics/claude-code-action@v1
@@ -103,31 +119,14 @@ jobs:
           # Autofix pushes come from claude[bot]; their review runs must not be refused as bot-started.
           allowed_bots: 'claude[bot]'
           settings: '{"effortLevel": "medium"}'
-          prompt: |
-            REPO: ${{ github.repository }}
-            PR NUMBER: ${{ env.PR }}
-            HEAD SHA: ${{ env.HEAD_SHA }}
-            REVIEW RANGE: ${{ steps.scope.outputs.range }}
-
-            이 PR의 REVIEW RANGE 변경분을 리뷰하고, 결과를 PR 리뷰 하나로 게시하세요. PR 브랜치가 현재 디렉터리에 체크아웃되어 있습니다.
-
-            1. `git diff ${{ steps.scope.outputs.range }}`와 `git log ${{ steps.scope.outputs.range }}`로 변경분을 보고, 필요하면 주변 코드를 읽어 맥락을 확인합니다. 범위 밖의 기존 코드는 지적하지 않습니다.
-            2. 기준은 `AGENTS.md`(및 영역별 `AGENTS.md`)와 `.claude/skills/review/SKILL.md`입니다. 실제로 동작을 깨뜨리는 버그, 보안 문제, 위 문서의 규칙 위반만 지적합니다. 취향, 사소한 스타일, 포맷(검사 도구가 잡는 것)은 지적하지 않습니다. 확신이 없는 것은 빼세요.
-            3. 결과는 아래 명령 한 번으로 게시합니다. 지적이 없어도 본문만으로 게시합니다(다음 증분 리뷰의 기준점이 됩니다). 지적 하나마다 `comments[]` 묶음을 하나씩 붙입니다. `line`은 새 파일 기준 줄 번호이고, 이번 범위에서 추가되거나 바뀐 줄이어야 합니다.
-
-               gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews \
-                 -f commit_id=${{ env.HEAD_SHA }} -f event=COMMENT \
-                 -f body='${{ env.REVIEW_MARKER }}
-                 <요약: 범위와 결론 한두 문장>' \
-                 -f 'comments[][path]=<파일 경로>' -F 'comments[][line]=<줄>' -f 'comments[][side]=RIGHT' \
-                 -f 'comments[][body]=<무엇이 왜 깨지는지와 고치는 방법>'
-
-               본문은 반드시 `${{ env.REVIEW_MARKER }}` 줄로 시작합니다. 422 오류가 나면 줄 번호가 diff 밖인 지적을 같은 파일에서 이번 범위에 바뀐 가장 가까운 줄로 옮겨 인라인으로 다시 게시합니다(본문으로 옮기면 스레드가 없어 머지를 막지 못합니다). 리뷰는 반드시 하나만 게시합니다.
-            4. 리뷰와 지적은 한국어로 씁니다.
-            ${{ (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && format('5. 리뷰를 게시한 뒤 `gh pr merge {0} --auto --squash`를 실행해 자동 머지를 켭니다. 지적 여부와 관계없이 실행합니다(열린 스레드가 있으면 머지되지 않습니다).', env.PR) || '' }}
+          # --auto-merge on the PR's first review only; Claude enables it, since auto-merge enabled
+          # with GITHUB_TOKEN never entered the merge queue.
+          prompt: >-
+            /pr-review ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }} ${{ steps.summary.outputs.id }}
+            ${{ (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && '--auto-merge' || '' }}
           claude_args: >-
             --model claude-opus-5-5
-            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --auto --squash)"
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments -f body=*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*)"
             --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
 
       # Fails the required check when Claude did not post, so a PR never merges unreviewed.
@@ -143,18 +142,39 @@ jobs:
           fi
           comments=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews/$review/comments" --paginate --jq 'length' \
             | awk '{ n += $1 } END { print n + 0 }')
-          fixes=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate \
-            --jq '.[] | select(.commit.message | startswith(env.AUTOFIX_COMMIT)) | .sha' | wc -l)
+          # Autofix commits at the tip of the branch since the last human commit.
+          streak=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate \
+            --jq '.[] | .commit.message | split("\n")[0] | startswith(env.AUTOFIX_COMMIT)' \
+            | tac | awk '$0 == "true" { n++; next } { exit } END { print n + 0 }')
           autofix=false
-          if [ "$comments" -gt 0 ] && [ "$fixes" -lt "$MAX_AUTOFIX" ]; then autofix=true; fi
-          echo "review=$review comments=$comments autofix_rounds=$fixes autofix=$autofix"
+          if [ "$comments" -gt 0 ] && [ "$streak" -lt "$MAX_AUTOFIX_STREAK" ]; then autofix=true; fi
+          echo "review=$review comments=$comments autofix_streak=$streak autofix=$autofix"
           { echo "id=$review"; echo "autofix=$autofix"; } >> "$GITHUB_OUTPUT"
+
+      # Never leave "reviewing" behind when Claude failed or timed out. Only this run's text is replaced,
+      # so a run cancelled by a newer push does not touch the newer run's comment.
+      - name: Close summary comment
+        if: always() && steps.summary.outcome == 'success'
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
+          if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body | grep -q "${HEAD_SHA:0:7}\`까지의 변경을 리뷰하는 중"; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$SUMMARY_MARKER
+          ⚠️ \`${HEAD_SHA:0:7}\` 리뷰가 끝나지 않았습니다. 실패한 \`claude-review\` 잡을 다시 실행하세요." > /dev/null
+          fi
 
   # The push runs CI and the next incremental review (app-token pushes trigger workflows).
   # Threads it cannot fix stay open, and required thread resolution keeps the PR from merging.
   autofix:
     name: autofix
     needs: claude-review
+    # Never cancelled: its own push starts the next run, and it must still reply to and resolve threads.
+    # GitHub keeps one waiting job per group, so a rare third queued autofix drops the waiting one;
+    # those threads stay open for a human.
+    concurrency:
+      group: claude-autofix-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     if: needs.claude-review.outputs.autofix == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
