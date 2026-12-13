@@ -3,7 +3,8 @@ name: Claude Code Review
 # Same-repo PRs: every push gets one incremental review (a single PR review with inline threads),
 # written by the pr-review skill (the official code-review plugin, adapted).
 # If that review opens threads, the autofix job tries each of them once: it only handles the threads
-# of the review just posted. Threads it leaves open stay for a human reviewer.
+# of the review just posted. After MAX_AUTOFIX_STREAK autofix commits in a row (no human commit in
+# between) it stops, so review/fix cannot loop. Threads it leaves open stay for a human reviewer.
 # Fork PRs get neither automatic review nor auto-merge; a member asks for a review with @claude (claude.yml).
 on:
   pull_request:
@@ -12,8 +13,9 @@ on:
   merge_group:
 
 env:
-  # Header of autofix commits.
+  # Header of autofix commits; also how the streak below is counted.
   AUTOFIX_COMMIT: 'fix: 자동 리뷰 지적 반영'
+  MAX_AUTOFIX_STREAK: 2
   # Starts the body of every review this workflow posts (also written in the pr-review skill). Thread replies are reviews too (pointing at
   # the head when posted), so the marker is what tells our reviews apart from them.
   REVIEW_MARKER: '<!-- claude-review -->'
@@ -144,9 +146,13 @@ jobs:
           fi
           comments=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews/$review/comments" --paginate --jq 'length' \
             | awk '{ n += $1 } END { print n + 0 }')
+          # Autofix commits at the tip of the branch since the last human commit.
+          streak=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate \
+            --jq '.[] | .commit.message | split("\n")[0] | startswith(env.AUTOFIX_COMMIT)' \
+            | tac | awk '$0 == "true" { n++; next } { exit } END { print n + 0 }')
           autofix=false
-          if [ "$comments" -gt 0 ]; then autofix=true; fi
-          echo "review=$review comments=$comments autofix=$autofix"
+          if [ "$comments" -gt 0 ] && [ "$streak" -lt "$MAX_AUTOFIX_STREAK" ]; then autofix=true; fi
+          echo "review=$review comments=$comments autofix_streak=$streak autofix=$autofix"
           { echo "id=$review"; echo "autofix=$autofix"; } >> "$GITHUB_OUTPUT"
 
       # Never leave "reviewing" behind when Claude failed. A cancelled run leaves it to the newer run.
