@@ -2,7 +2,7 @@
 
 프런트엔드와 백엔드는 하나의 산출물로 배포합니다. 루트 `Dockerfile`이 다음 순서로 이미지를 만듭니다.
 
-1. `frontend/`를 빌드합니다 (`pnpm build`, Node 24, pnpm 8).
+1. `frontend/`를 빌드합니다 (`pnpm build`, Node 24, pnpm 12).
 2. 빌드 결과 `dist/`와 `backend/api-docs.yaml`을 백엔드의 `src/main/resources/static/`에 넣고 `bootJar`를 빌드합니다.
 3. jar만 JRE 이미지로 복사합니다. Spring Boot가 `classpath:static`의 정적 파일을 서빙하고, `WebController`가 클라이언트 라우트를 `index.html`로 돌려줍니다.
 

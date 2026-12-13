@@ -57,7 +57,7 @@ cd histudy/frontend
 #### 패키지 설치
 
 ```
-corepack enable   # package.json의 packageManager에 지정된 pnpm 8 사용
+corepack enable   # package.json의 packageManager에 지정된 pnpm 12 사용
 pnpm install
 ```
 
