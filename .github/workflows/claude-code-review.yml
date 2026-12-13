@@ -3,7 +3,7 @@ name: Claude Code Review
 # Same-repo PRs: every push gets one incremental review (a single PR review with inline threads).
 # If that review opens threads, Claude fixes them in the same job, once per PR (MAX_AUTOFIX) so the
 # review/fix cycle cannot loop. Threads after that stay open for a human reviewer.
-# Fork PRs are reviewed by claude-code-review-fork.yml.
+# Fork PRs get neither automatic review nor auto-merge; a member asks for a review with @claude (claude.yml).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
