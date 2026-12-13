@@ -20,12 +20,6 @@ env:
   # Starts the one PR comment that says "reviewing" during a run and holds the decision summary after.
   SUMMARY_MARKER: '<!-- claude-review-summary -->'
 
-# Runs of one PR never overlap and are not cancelled: the autofix push itself starts the next run,
-# which must wait for this one to reply to and resolve its threads. A run whose head is stale skips.
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: false
-
 jobs:
   claude-review:
     name: claude-review
@@ -34,6 +28,11 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A new push stops the review of the old head; the next run reviews from the last posted review,
+    # so nothing is skipped. Autofix has its own group (below).
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
     outputs:
       review: ${{ steps.review.outputs.id }}
       autofix: ${{ steps.review.outputs.autofix }}
@@ -150,9 +149,9 @@ jobs:
           echo "review=$review comments=$comments autofix=$autofix"
           { echo "id=$review"; echo "autofix=$autofix"; } >> "$GITHUB_OUTPUT"
 
-      # Never leave "reviewing" behind when Claude failed or stopped before writing the summary.
+      # Never leave "reviewing" behind when Claude failed. A cancelled run leaves it to the newer run.
       - name: Close summary comment
-        if: always() && steps.summary.outcome == 'success'
+        if: always() && !cancelled() && steps.summary.outcome == 'success'
         run: |
           set -euo pipefail
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
@@ -167,6 +166,10 @@ jobs:
   autofix:
     name: autofix
     needs: claude-review
+    # Never cancelled: its own push starts the next run, and it must still reply to and resolve threads.
+    concurrency:
+      group: claude-autofix-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     if: needs.claude-review.outputs.autofix == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -40,6 +40,8 @@ To do this, follow these steps precisely:
 
    If SUMMARY_COMMENT_ID is `new`, post it with `gh api repos/REPO/issues/PR/comments -f body='...' --jq .id` and use the printed id as SUMMARY_COMMENT_ID from here on. Otherwise replace that comment with `gh api -X PATCH repos/REPO/issues/comments/SUMMARY_COMMENT_ID -f body='...'`.
 
+   Then, if `--auto-merge` was given, run `gh pr merge PR --repo REPO --auto --squash`. It is safe before the review: the PR merges only after this review's required check passes and its threads are resolved. Turning it on first means a run cancelled after posting the review cannot leave it off.
+
 1. Launch a haiku agent to return a list of file paths (not their contents) for all relevant rule files including:
    - The root `AGENTS.md` and `.claude/skills/review/SKILL.md`
    - Any `AGENTS.md` files in directories containing files modified in RANGE
@@ -113,7 +115,6 @@ To do this, follow these steps precisely:
    - End with one line of review result: how many CRITICAL/HIGH/MEDIUM threads this review opened, or that it opened none, pointing to the review for details.
    - No code details here: no file paths, line numbers, code snippets or per-issue explanations. Those belong only in the review body and inline threads.
 
-8. If `--auto-merge` was given, run `gh pr merge PR --repo REPO --auto --squash` after the review is posted, whether or not there were issues (open threads keep the PR from merging).
 
 Use this list when evaluating issues in Steps 3 to 5 (these are false positives, do NOT flag):
 
