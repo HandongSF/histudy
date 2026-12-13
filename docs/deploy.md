@@ -32,7 +32,7 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 ```
 
 - `backend/`, `frontend/` 또는 공통 빌드 파일(`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `ci.yml`, `release.yml`)이 바뀐 `main` push만 개발 빌드를 올립니다. 검사 잡이 하나라도 실패하면 올리지 않습니다.
-- 태그는 `main`에 있고 `CI result`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
+- 태그는 `main`에 있고 `ci-gate`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
 - 운영 서버는 버전 번호가 아니라 **가장 나중에 만든 릴리스**를 가져갑니다. `v1.4.0` 뒤에 그보다 예전 커밋에 `v1.3.1`을 붙이면 운영이 `v1.3.1`로 내려가므로, 태그는 항상 최신 `main` 커밋에 붙입니다.
 - Environment 변수 `VITE_CLIENT_ID`가 비어 있으면 빌드가 실패합니다(빈 값으로 빌드하면 Google 로그인이 깨지므로).
 - jar에는 비밀 값이 없습니다. 서버별 `application-<profile>.yml`은 서버에 둡니다.
@@ -161,14 +161,14 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 | `Deploy script check` | `deploy/` 변경 | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
 | `Workflow lint` | 워크플로 변경 | actionlint(셸 스크립트는 shellcheck 포함). 설정은 `.github/actionlint.yaml` |
 | `Frontend E2E` | 프런트엔드 변경 + `E2E_ENABLED=true` | Playwright. secrets `NODE_ENV`, `VITE_BACK_BASE_URL`, `VITE_PUBLIC_URL` 필요 |
-| `CI result` | 항상 | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
+| `ci-gate` | 항상 | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
 | `Release dev build` | `main` push + 영역 변경 + 검사 통과 | `release.yml` 호출 (위 "서버 배포" 참고) |
 
 워크플로를 고친 뒤에는 로컬에서도 `actionlint`로 검사합니다.
 
 ## PR 리뷰와 자동 머지
 
-`main` 규칙셋은 squash 머지 큐를 쓰고, 필수 체크는 `CI result`와 `claude-review` 두 개입니다. 리뷰 스레드는 모두 resolve되어야 머지됩니다.
+`main` 규칙셋은 squash 머지 큐를 쓰고, 필수 체크는 `ci-gate`와 `claude-review` 두 개입니다. 리뷰 스레드는 모두 resolve되어야 머지됩니다.
 
 - **자동 머지**: 같은 저장소의 draft가 아닌 PR은 열리면 `claude-code-review.yml`이 자동 머지를 켭니다. 필수 체크가 통과하고 스레드가 모두 resolve되면 머지 큐로 들어갑니다. 끄려면 PR에서 자동 머지를 해제합니다.
 - **증분 리뷰**(`claude-review`): push마다 Claude가 직전 리뷰 이후 변경분만 리뷰해 PR 리뷰 하나(인라인 스레드 포함)로 게시합니다. 직전 리뷰가 없거나 force-push로 기준 커밋이 사라졌으면 PR 전체를 봅니다. 리뷰가 게시되지 않으면 체크가 실패합니다. Claude API 장애 등으로 실패하면 잡을 다시 실행합니다.

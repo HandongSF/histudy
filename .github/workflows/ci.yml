@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: ["main"]
-  # The merge queue needs "CI result" on its merge group commit, since it is a required check.
+  # The merge queue needs "ci-gate" on its merge group commit, since it is a required check.
   merge_group:
   workflow_dispatch:
 
@@ -199,7 +199,7 @@ jobs:
           retention-days: 30
 
   result:
-    name: CI result
+    name: ci-gate
     # Always reports a status, so it can be the required check for CI.
     if: always()
     needs: [changes, backend, frontend, deploy, workflows, e2e]
