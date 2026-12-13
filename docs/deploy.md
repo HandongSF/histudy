@@ -151,14 +151,15 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 
 ## CI
 
-`.github/workflows/ci.yml`은 PR과 머지 큐(`merge_group`)마다 모든 영역을 검사합니다. 큐에서 검사한 커밋이 그대로 main 커밋이 되므로 main push에서는 다시 돌지 않습니다. 바뀐 영역만 고르지 않는 대신 워크플로를 단순하게 둡니다(검사는 2분 안쪽).
+`.github/workflows/ci.yml`은 PR과 머지 큐(`merge_group`)마다 바뀐 영역만 검사합니다. 큐에서 검사한 커밋이 그대로 main 커밋이 되므로 main push에서는 다시 돌지 않습니다.
 
 | 잡 | 내용 |
 |---|---|
-| `Backend check` | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
-| `Frontend check` | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
-| `Deploy script check` | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
-| `ci-gate` | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
+| `Detect changes` | base(PR base 또는 머지 큐 base)와 비교해 `backend/`, `frontend/` 변경 여부 판정. `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `.github/workflows/`가 바뀌면 둘 다, 수동 실행은 항상 둘 다 검사 |
+| `Backend check` | (백엔드 변경 시) `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
+| `Frontend check` | (프런트엔드 변경 시) `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
+| `Deploy script check` | (항상) `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
+| `ci-gate` | 위 잡 중 실패가 있으면 실패(건너뛴 잡은 통과). `main` 규칙셋의 필수 체크입니다 |
 
 E2E(`pnpm test`)는 CI에서 돌지 않으니 로컬에서 실행합니다. 워크플로를 고친 뒤에는 `actionlint -ignore allow_fork_prs`로 검사합니다(actionlint가 이 액션 입력을 아직 모릅니다).
 

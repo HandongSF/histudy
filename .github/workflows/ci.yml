@@ -16,8 +16,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Shared build files and workflows count as both areas; no base (workflow_dispatch) checks everything.
+      - name: Diff against base
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            git fetch -q --depth=1 origin "$BASE"
+            files=$(git diff --name-only "$BASE" HEAD)
+          else
+            files=$'backend/\nfrontend/'
+          fi
+          shared='Dockerfile|\.dockerignore|docker-compose\.yml|\.github/workflows/'
+          for area in backend frontend; do
+            if grep -qE "^($area/|$shared)" <<<"$files"; then hit=true; else hit=false; fi
+            echo "$area=$hit" | tee -a "$GITHUB_OUTPUT"
+          done
+
   backend:
     name: Backend check
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -43,6 +74,8 @@ jobs:
 
   frontend:
     name: Frontend check
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -86,9 +119,9 @@ jobs:
 
   result:
     name: ci-gate
-    # Always reports a status, so it can be the required check for CI.
+    # Always reports a status, so it can be the required check for CI. Skipped jobs count as passed.
     if: always()
-    needs: [backend, frontend, deploy]
+    needs: [changes, backend, frontend, deploy]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job did not pass
