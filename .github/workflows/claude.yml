@@ -73,7 +73,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Fork PRs get no automatic review; a member asks here (e.g. "@claude /review"). Without this
+          # Fork PRs get no automatic review; a member asks for one here with @claude. Without this
           # the action skips fork PRs. Fork runs are read-only plus inline review comments (see claude_args).
           allow_fork_prs: 'true'
 
