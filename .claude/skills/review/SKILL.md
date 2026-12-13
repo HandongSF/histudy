@@ -1,11 +1,11 @@
 ---
 name: review
-description: HIStudy 전용 코드리뷰 기준. 일반 리뷰(code-review 플러그인)가 다루지 않는 모노레포 계약과 CI 배선을 확인할 때 사용합니다.
+description: HIStudy 전용 코드리뷰 기준. 일반 리뷰가 다루지 않는 모노레포 계약과 CI 배선을 확인할 때 사용합니다.
 ---
 
 # HIStudy 리뷰 기준
 
-일반적인 버그·보안·품질 리뷰는 code-review 플러그인과 `AGENTS.md`가 담당합니다. 이 스킬은 그 위에 HIStudy 전용 항목만 더합니다.
+일반적인 버그·보안·품질 리뷰는 리뷰 워크플로(`claude-code-review.yml`)의 프롬프트와 `AGENTS.md`가 담당합니다. 이 스킬은 그 위에 HIStudy 전용 항목만 더합니다.
 
 ## 확인 항목
 

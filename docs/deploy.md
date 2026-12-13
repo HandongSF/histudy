@@ -151,19 +151,30 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 
 ## CI
 
-`.github/workflows/ci.yml`은 변경된 영역만 검사합니다.
+`.github/workflows/ci.yml`은 변경된 영역만 검사합니다. PR, `main` push, 머지 큐(`merge_group`)에서 돕니다.
 
 | 잡 | 실행 조건 | 내용 |
 |---|---|---|
-| `Detect changes` | 항상 | `backend/`, `frontend/`, `deploy/` 변경 여부 판단. `Dockerfile` 등 공통 빌드 파일이 바뀌면 모두 검사 |
+| `Detect changes` | 항상 | `backend/`, `frontend/`, `deploy/`, `.github/workflows/` 변경 여부 판단. `Dockerfile` 등 공통 빌드 파일이 바뀌면 모두 검사 |
 | `Backend check` | 백엔드 변경 | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
 | `Frontend check` | 프런트엔드 변경 | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
 | `Deploy script check` | `deploy/` 변경 | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
+| `Workflow lint` | 워크플로 변경 | actionlint(셸 스크립트는 shellcheck 포함). 설정은 `.github/actionlint.yaml` |
 | `Frontend E2E` | 프런트엔드 변경 + `E2E_ENABLED=true` | Playwright. secrets `NODE_ENV`, `VITE_BACK_BASE_URL`, `VITE_PUBLIC_URL` 필요 |
-| `CI result` | 항상 | 위 잡 중 실패가 있으면 실패. 브랜치 보호의 필수 체크로 이 잡 하나만 지정합니다 |
+| `CI result` | 항상 | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
 | `Release dev build` | `main` push + 영역 변경 + 검사 통과 | `release.yml` 호출 (위 "서버 배포" 참고) |
 
-워크플로를 고친 뒤에는 `actionlint`로 검사합니다.
+워크플로를 고친 뒤에는 로컬에서도 `actionlint`로 검사합니다.
+
+## PR 리뷰와 자동 머지
+
+`main` 규칙셋은 squash 머지 큐를 쓰고, 필수 체크는 `CI result`와 `claude-review` 두 개입니다. 리뷰 스레드는 모두 resolve되어야 머지됩니다.
+
+- **자동 머지**: 같은 저장소의 draft가 아닌 PR은 열리면 `claude-code-review.yml`이 자동 머지를 켭니다. 필수 체크가 통과하고 스레드가 모두 resolve되면 머지 큐로 들어갑니다. 끄려면 PR에서 자동 머지를 해제합니다.
+- **증분 리뷰**(`claude-review`): push마다 Claude가 직전 리뷰 이후 변경분만 리뷰해 PR 리뷰 하나(인라인 스레드 포함)로 게시합니다. 직전 리뷰가 없거나 force-push로 기준 커밋이 사라졌으면 PR 전체를 봅니다. 리뷰가 게시되지 않으면 체크가 실패합니다. Claude API 장애 등으로 실패하면 잡을 다시 실행합니다.
+- **오토픽스**: 리뷰에 인라인 스레드가 있으면 같은 잡에서 Claude가 고치고, 검증 후 `fix: 자동 리뷰 지적 반영` 커밋으로 push합니다. 고친 스레드는 답글을 달고 resolve하고, 못 고친 스레드는 이유를 답글로 남겨 사람이 처리합니다. 이 커밋이 PR에 두 개 쌓이면 더 돌지 않습니다. `.github/workflows/` 파일은 고치지 않습니다.
+- **포크 PR**: `claude-code-review-fork.yml`이 PR당 한 번 리뷰만 합니다(체크아웃·push 없음). 기존 기여자는 자동, 첫 기여자는 `ai-review` 라벨로 실행합니다. 자동 머지와 오토픽스는 하지 않습니다.
+- 다시 리뷰받거나 직접 수정을 맡기려면 `@claude`를 멘션합니다(`claude.yml`).
 
 ## 로컬에서 프런트엔드 개발
 
