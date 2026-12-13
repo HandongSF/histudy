@@ -38,7 +38,7 @@ To do this, follow these steps precisely:
    🔍 Claude가 `<short sha>`까지의 변경을 리뷰하는 중입니다. 끝나면 이 코멘트가 요약으로 바뀝니다.
    ```
 
-   If SUMMARY_COMMENT_ID is `new`, post it with `gh api repos/REPO/issues/PR/comments -f body='...' --jq .id` and use the printed id as SUMMARY_COMMENT_ID from here on. Otherwise replace that comment with `gh api -X PATCH repos/REPO/issues/comments/SUMMARY_COMMENT_ID -f body='...'`.
+   If SUMMARY_COMMENT_ID is `new`, post it with `gh api repos/REPO/issues/PR/comments -f body='...' --jq .id` and use the printed id as SUMMARY_COMMENT_ID from here on. Otherwise replace that comment with `gh api -X PATCH repos/REPO/issues/comments/SUMMARY_COMMENT_ID -f body='...'`. If that answers 404 (the comment was deleted), post a new one as for `new`.
 
    Then, if `--auto-merge` was given, run `gh pr merge PR --repo REPO --auto --squash`. It is safe before the review: the PR merges only after this review's required check passes and its threads are resolved. Turning it on first means a run cancelled after posting the review cannot leave it off.
 

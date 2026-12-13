@@ -109,12 +109,8 @@ jobs:
             --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
           echo "id=${id:-new}" >> "$GITHUB_OUTPUT"
 
-      # The review prompt is the pr-review skill (the official code-review plugin, adapted). Use the
-      # default branch's copy so a PR cannot change how it is reviewed. This job never commits.
-      - name: Pin review skill
-        if: steps.scope.outputs.skip == 'false'
-        run: git checkout "origin/$DEFAULT_BRANCH" -- .claude/skills/pr-review .claude/skills/review
-
+      # The review prompt is the pr-review skill (the official code-review plugin, adapted). The action
+      # restores .claude/ and AGENTS.md from the PR's base branch, so a PR cannot change how it is reviewed.
       - name: Review
         if: steps.scope.outputs.skip == 'false'
         uses: anthropics/claude-code-action@v1
@@ -155,14 +151,15 @@ jobs:
           echo "review=$review comments=$comments autofix_streak=$streak autofix=$autofix"
           { echo "id=$review"; echo "autofix=$autofix"; } >> "$GITHUB_OUTPUT"
 
-      # Never leave "reviewing" behind when Claude failed. A cancelled run leaves it to the newer run.
+      # Never leave "reviewing" behind when Claude failed or timed out. Only this run's text is replaced,
+      # so a run cancelled by a newer push does not touch the newer run's comment.
       - name: Close summary comment
-        if: always() && !cancelled() && steps.summary.outcome == 'success'
+        if: always() && steps.summary.outcome == 'success'
         run: |
           set -euo pipefail
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
-          if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body | grep -q '리뷰하는 중'; then
+          if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body | grep -q "${HEAD_SHA:0:7}\`까지의 변경을 리뷰하는 중"; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$SUMMARY_MARKER
           ⚠️ \`${HEAD_SHA:0:7}\` 리뷰가 끝나지 않았습니다. 실패한 \`claude-review\` 잡을 다시 실행하세요." > /dev/null
           fi
@@ -173,6 +170,8 @@ jobs:
     name: autofix
     needs: claude-review
     # Never cancelled: its own push starts the next run, and it must still reply to and resolve threads.
+    # GitHub keeps one waiting job per group, so a rare third queued autofix drops the waiting one;
+    # those threads stay open for a human.
     concurrency:
       group: claude-autofix-${{ github.event.pull_request.number }}
       cancel-in-progress: false
