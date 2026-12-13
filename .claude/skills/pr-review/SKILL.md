@@ -1,7 +1,7 @@
 ---
 name: pr-review
 description: 리뷰 워크플로(claude-code-review.yml)가 PR 변경분을 증분 리뷰하고 단일 PR 리뷰로 게시할 때 사용합니다. 공식 code-review 플러그인을 고친 버전입니다.
-allowed-tools: Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/reviews:*), Bash(gh pr merge:*), Bash(gh api repos/*/issues/*/comments -f body=*), Bash(gh api -X PATCH repos/*/issues/comments/*)
+allowed-tools: Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(gh pr view:*), Bash(gh api repos/*/pulls/*/reviews:*), Bash(gh pr merge:*), Bash(gh api repos/*/issues/*/comments:*), Bash(gh api repos/*/issues/comments/*), Bash(gh api -X PATCH repos/*/issues/comments/*), Bash(gh api --method PATCH repos/*/issues/comments/*), Agent
 disable-model-invocation: true
 ---
 

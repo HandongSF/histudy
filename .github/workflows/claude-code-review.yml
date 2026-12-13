@@ -116,6 +116,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Temporary: shows tool calls and permission denials in the (public) log while the skill is new.
+          show_full_output: 'true'
           # Autofix pushes come from claude[bot]; their review runs must not be refused as bot-started.
           allowed_bots: 'claude[bot]'
           settings: '{"effortLevel": "medium"}'
@@ -126,7 +128,7 @@ jobs:
             ${{ (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && '--auto-merge' || '' }}
           claude_args: >-
             --model claude-opus-5-5
-            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments -f body=*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*)"
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments:*),Bash(gh api repos/${{ github.repository }}/issues/comments/*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*),Bash(gh api --method PATCH repos/${{ github.repository }}/issues/comments/*),Agent"
             --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
 
       # Fails the required check when Claude did not post, so a PR never merges unreviewed.
