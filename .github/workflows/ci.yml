@@ -59,7 +59,7 @@ jobs:
           emit "$backend" "$frontend" "$deploy"
 
   backend:
-    name: Backend test
+    name: Backend check
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -81,8 +81,9 @@ jobs:
             backend/*.gradle*
             backend/gradle/wrapper/gradle-wrapper.properties
 
-      - name: Run tests
-        run: ./gradlew clean test
+      # Compile (javac -Werror, Error Prone), google-java-format check and tests.
+      - name: Check and test
+        run: ./gradlew clean check
 
   frontend:
     name: Frontend check
