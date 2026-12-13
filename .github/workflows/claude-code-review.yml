@@ -15,19 +15,23 @@ env:
   AUTOFIX_COMMIT: 'fix: 자동 리뷰 지적 반영'
   MAX_AUTOFIX: 1
 
+# Runs of one PR never overlap and are not cancelled: the autofix push itself starts the next run,
+# which must wait for this one to reply to and resolve its threads. A run whose head is stale skips.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   claude-review:
     name: claude-review
     if: >-
       github.event_name == 'pull_request' && !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
-    # Not cancelled by a newer push: the autofix push itself starts the next run, which must wait
-    # for this one to reply to and resolve its threads. A run whose head is already stale skips.
-    concurrency:
-      group: claude-review-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    outputs:
+      review: ${{ steps.review.outputs.id }}
+      autofix: ${{ steps.review.outputs.autofix }}
     permissions:
       contents: write # with pull-requests: write, only for toggling auto-merge; Claude uses the Claude app token
       pull-requests: write
@@ -138,11 +142,32 @@ jobs:
             | awk '{ n += $1 } END { print n + 0 }')
           fixes=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate \
             --jq '.[] | select(.commit.message | startswith(env.AUTOFIX_COMMIT)) | .sha' | wc -l)
-          echo "review=$review comments=$comments autofix_rounds=$fixes"
-          { echo "id=$review"; echo "comments=$comments"; echo "fixes=$fixes"; } >> "$GITHUB_OUTPUT"
+          autofix=false
+          if [ "$comments" -gt 0 ] && [ "$fixes" -lt "$MAX_AUTOFIX" ]; then autofix=true; fi
+          echo "review=$review comments=$comments autofix_rounds=$fixes autofix=$autofix"
+          { echo "id=$review"; echo "autofix=$autofix"; } >> "$GITHUB_OUTPUT"
+
+  # The push runs CI and the next incremental review (app-token pushes trigger workflows).
+  # Threads it cannot fix stay open, and required thread resolution keeps the PR from merging.
+  autofix:
+    name: autofix
+    needs: claude-review
+    if: needs.claude-review.outputs.autofix == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      REVIEW_ID: ${{ needs.claude-review.outputs.review }}
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
 
       - name: Set JDK 17
-        if: steps.review.outputs.comments > 0 && steps.review.outputs.fixes < fromJSON(env.MAX_AUTOFIX)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -153,19 +178,14 @@ jobs:
             backend/gradle/wrapper/gradle-wrapper.properties
 
       - name: Set up Node.js
-        if: steps.review.outputs.comments > 0 && steps.review.outputs.fixes < fromJSON(env.MAX_AUTOFIX)
         uses: actions/setup-node@v4
         with:
           node-version: 24
 
       - name: Enable pnpm
-        if: steps.review.outputs.comments > 0 && steps.review.outputs.fixes < fromJSON(env.MAX_AUTOFIX)
         run: corepack enable
 
-      # The push runs CI and the next incremental review (app-token pushes trigger workflows).
-      # Threads it cannot fix stay open, and required thread resolution keeps the PR from merging.
       - name: Autofix
-        if: steps.review.outputs.comments > 0 && steps.review.outputs.fixes < fromJSON(env.MAX_AUTOFIX)
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -175,11 +195,11 @@ jobs:
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ env.PR }}
             BRANCH: ${{ github.event.pull_request.head.ref }}
-            REVIEW ID: ${{ steps.review.outputs.id }}
+            REVIEW ID: ${{ env.REVIEW_ID }}
 
             방금 게시된 리뷰의 인라인 지적을 고치세요. PR 브랜치가 현재 디렉터리에 체크아웃되어 있습니다.
 
-            1. 지적 목록: `gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews/${{ steps.review.outputs.id }}/comments`
+            1. 지적 목록: `gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews/${{ env.REVIEW_ID }}/comments`
             2. 각 지적을 코드로 확인하고, 타당한 것만 고칩니다. `AGENTS.md`와 영역별 `AGENTS.md`의 규칙을 따릅니다. `.github/workflows/` 파일은 고치지 않습니다(그런 지적은 남겨 둡니다).
             3. `.claude/skills/verify/SKILL.md` 절차로 바뀐 영역을 검증합니다. 백엔드는 `cd backend && ./gradlew spotlessApply && ./gradlew clean check`, 프런트엔드는 `cd frontend && pnpm install --frozen-lockfile && pnpm format && pnpm verify`. 검사를 끄거나 억제 주석을 넣어 통과시키지 않습니다. 검증이 실패하면 그 수정은 되돌리고 지적을 남겨 둡니다.
             4. 고친 것이 있으면 커밋 하나로 묶습니다. 메시지는 정확히 `${{ env.AUTOFIX_COMMIT }}` 한 줄입니다. `git push origin HEAD:${{ github.event.pull_request.head.ref }}`로 push합니다.
@@ -190,4 +210,4 @@ jobs:
                gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<thread id>"}) { thread { isResolved } } }'
           claude_args: >-
             --model claude-opus-5-5
-            --allowedTools "Edit,MultiEdit,Write,Bash(./gradlew:*),Bash(pnpm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews/${{ steps.review.outputs.id }}/comments:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/comments/*/replies:*),Bash(gh api graphql:*)"
+            --allowedTools "Edit,MultiEdit,Write,Bash(./gradlew:*),Bash(pnpm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews/${{ env.REVIEW_ID }}/comments:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/comments/*/replies:*),Bash(gh api graphql:*)"
