@@ -31,8 +31,8 @@ main push → CI 검사 → release.yml → Release "dev"(프리릴리스)의 ja
 vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리스) → 운영 서버가 2분 안에 가져감
 ```
 
-- `backend/`, `frontend/` 또는 공통 빌드 파일(`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `ci.yml`, `release.yml`)이 바뀐 `main` push만 개발 빌드를 올립니다. 검사 잡이 하나라도 실패하면 올리지 않습니다.
-- 태그는 `main`에 있고 `CI result`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
+- 모든 `main` push가 개발 빌드를 올립니다(문서만 바뀌어도). 검사 잡이 하나라도 실패하면 올리지 않습니다.
+- 태그는 `main`에 있고 `ci-gate`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
 - 운영 서버는 버전 번호가 아니라 **가장 나중에 만든 릴리스**를 가져갑니다. `v1.4.0` 뒤에 그보다 예전 커밋에 `v1.3.1`을 붙이면 운영이 `v1.3.1`로 내려가므로, 태그는 항상 최신 `main` 커밋에 붙입니다.
 - Environment 변수 `VITE_CLIENT_ID`가 비어 있으면 빌드가 실패합니다(빈 값으로 빌드하면 Google 로그인이 깨지므로).
 - jar에는 비밀 값이 없습니다. 서버별 `application-<profile>.yml`은 서버에 둡니다.
@@ -151,19 +151,27 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 
 ## CI
 
-`.github/workflows/ci.yml`은 변경된 영역만 검사합니다.
+`.github/workflows/ci.yml`은 PR, `main` push, 머지 큐(`merge_group`)마다 모든 영역을 검사합니다. 바뀐 영역만 고르지 않는 대신 워크플로를 단순하게 둡니다(검사는 2분 안쪽).
 
-| 잡 | 실행 조건 | 내용 |
-|---|---|---|
-| `Detect changes` | 항상 | `backend/`, `frontend/`, `deploy/` 변경 여부 판단. `Dockerfile` 등 공통 빌드 파일이 바뀌면 모두 검사 |
-| `Backend check` | 백엔드 변경 | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
-| `Frontend check` | 프런트엔드 변경 | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
-| `Deploy script check` | `deploy/` 변경 | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
-| `Frontend E2E` | 프런트엔드 변경 + `E2E_ENABLED=true` | Playwright. secrets `NODE_ENV`, `VITE_BACK_BASE_URL`, `VITE_PUBLIC_URL` 필요 |
-| `CI result` | 항상 | 위 잡 중 실패가 있으면 실패. 브랜치 보호의 필수 체크로 이 잡 하나만 지정합니다 |
-| `Release dev build` | `main` push + 영역 변경 + 검사 통과 | `release.yml` 호출 (위 "서버 배포" 참고) |
+| 잡 | 내용 |
+|---|---|
+| `Backend check` | `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
+| `Frontend check` | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
+| `Deploy script check` | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
+| `ci-gate` | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
+| `Release dev build` | `main` push이고 검사가 통과하면 `release.yml` 호출 (위 "서버 배포" 참고). 문서만 바뀐 push도 게시되어 개발 서버가 재시작됩니다 |
 
-워크플로를 고친 뒤에는 `actionlint`로 검사합니다.
+E2E(`pnpm test`)는 CI에서 돌지 않으니 로컬에서 실행합니다. 워크플로를 고친 뒤에는 `actionlint -ignore allow_fork_prs`로 검사합니다(actionlint가 이 액션 입력을 아직 모릅니다).
+
+## PR 리뷰와 자동 머지
+
+`main` 규칙셋은 squash 머지 큐를 쓰고, 필수 체크는 `ci-gate`와 `claude-review` 두 개입니다. 리뷰 스레드는 모두 resolve되어야 머지됩니다.
+
+- **자동 머지**: 같은 저장소의 draft가 아닌 PR은 열리면 `claude-code-review.yml`이 자동 머지를 켭니다. 필수 체크가 통과하고 스레드가 모두 resolve되면 머지 큐로 들어갑니다. 끄려면 PR에서 자동 머지를 해제합니다. 리뷰 워크플로(`claude-code-review.yml`)를 고치는 PR은 액션이 기본 브랜치와 같은 파일에서만 동작해 리뷰할 수 없으므로, `claude-review`는 경고와 함께 통과하고 자동 머지는 꺼집니다. 이런 PR은 사람이 리뷰하고 직접 머지합니다.
+- **증분 리뷰**(`claude-review`): push마다 Claude가 직전 리뷰 이후 변경분만 리뷰해 PR 리뷰 하나(인라인 스레드 포함)로 게시합니다. 직전 리뷰가 없거나 force-push로 기준 커밋이 사라졌으면 PR 전체를 봅니다. 리뷰가 게시되지 않으면 체크가 실패합니다. Claude API 장애 등으로 실패하면 잡을 다시 실행합니다.
+- **오토픽스**: 리뷰에 인라인 스레드가 있으면 이어지는 `autofix` 잡에서 Claude가 고치고, 검증 후 `fix: 자동 리뷰 지적 반영` 커밋으로 push합니다. 결과는 각 인라인 스레드의 답글로 남기고, 고친 스레드는 resolve합니다. 리뷰와 수정이 반복되지 않도록 오토픽스는 PR당 한 번만 돕니다. 못 고친 스레드와 그 뒤의 증분 리뷰가 연 스레드는 사람이 리뷰하고 resolve해야 머지됩니다. `.github/workflows/` 파일은 고치지 않습니다.
+- **포크 PR**: 자동 리뷰, 오토픽스, 자동 머지가 모두 없습니다. 멤버가 PR에 `@claude /review`처럼 멘션하면 리뷰합니다. 포크 PR에서 Claude는 읽기와 인라인 리뷰 코멘트만 할 수 있고 push하지 않습니다. 머지는 사람이 합니다.
+- 다시 리뷰받거나 직접 수정을 맡기려면 `@claude`를 멘션합니다(`claude.yml`).
 
 ## 로컬에서 프런트엔드 개발
 

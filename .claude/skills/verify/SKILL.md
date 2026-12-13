@@ -9,7 +9,7 @@ description: 변경된 영역(backend/frontend/deploy)을 감지해 해당 영�
 
 1. 변경 영역을 정합니다: `git diff --name-only <base>...HEAD`와 `git status --short`를 합쳐 봅니다.
    - `backend/`로 시작하면 백엔드, `frontend/`로 시작하면 프런트엔드, `deploy/`로 시작하면 배포 스크립트입니다.
-   - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`이 바뀌었으면 모든 영역입니다(`ci.yml`의 `changes` 잡과 같은 규칙).
+   - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`이 바뀌었으면 모든 영역입니다. CI는 언제나 모든 영역을 검사합니다.
 2. 해당 영역만 실행합니다.
    - 백엔드: `cd backend && ./gradlew spotlessApply && ./gradlew clean check`
    - 프런트엔드: `cd frontend && pnpm install --frozen-lockfile && pnpm format && pnpm verify && VITE_PUBLIC_URL= pnpm build`
