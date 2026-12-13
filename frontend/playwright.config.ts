@@ -1,5 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { loadEnv } from 'vite';
 import dotenv from 'dotenv';
 
 /**

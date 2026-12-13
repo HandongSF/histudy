@@ -6,8 +6,6 @@
    "singleQuote": true,
    "trailingComma": "all",
    "bracketSpacing": true,
-   "jsxBracketSameLine": false,
    "arrowParens": "always",
-   "vueIndentScriptAndStyle": true,
    "endOfLine": "auto"
 }

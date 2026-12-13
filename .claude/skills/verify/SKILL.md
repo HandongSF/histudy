@@ -12,7 +12,8 @@ description: 변경된 영역(backend/frontend/deploy)을 감지해 해당 영�
    - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`이 바뀌었으면 모든 영역입니다(`ci.yml`의 `changes` 잡과 같은 규칙).
 2. 해당 영역만 실행합니다.
    - 백엔드: `cd backend && ./gradlew clean test`
-   - 프런트엔드: `cd frontend && pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && VITE_PUBLIC_URL= pnpm build`
+   - 프런트엔드: `cd frontend && pnpm install --frozen-lockfile && pnpm format && pnpm verify && VITE_PUBLIC_URL= pnpm build`
+   - 포맷 적용으로 바뀐 파일은 변경에 포함합니다. 린트 규칙을 끄거나 억제 주석을 넣어 통과시키지 않습니다.
    - 배포 스크립트(루트에서): `shellcheck -S warning deploy/deploy.sh && docker compose -f deploy/compose.dev.yml config -q`. `shellcheck`나 `docker`가 없으면 설치하거나 건너뛰었다고 적습니다.
 3. E2E는 `.env.test`가 있을 때만 `pnpm exec playwright install chromium`으로 브라우저를 준비한 뒤 `pnpm test`로 실행하고, 없으면 건너뛰었다고 적습니다.
 

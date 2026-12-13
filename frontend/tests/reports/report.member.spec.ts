@@ -63,10 +63,7 @@ async function waitForUnexpectedImageUploadRequest(page: Page, timeout = 1500) {
 
 async function forceBlobSizeToExceedLimitOnSubmit(page: Page) {
    await page.evaluate(() => {
-      const descriptor = Object.getOwnPropertyDescriptor(Blob.prototype, 'size');
-      const originalGetter = descriptor?.get;
-
-      if (!originalGetter) {
+      if (!Object.getOwnPropertyDescriptor(Blob.prototype, 'size')?.get) {
          throw new Error('Blob.size getter를 찾을 수 없습니다.');
       }
 
@@ -96,7 +93,10 @@ function reportTitleCell(page: Page, title: string) {
 }
 
 function reportDetailCard(page: Page, title: string) {
-   return page.locator('div[data-slot="card"]').filter({ has: page.getByText(title, { exact: true }) }).first();
+   return page
+      .locator('div[data-slot="card"]')
+      .filter({ has: page.getByText(title, { exact: true }) })
+      .first();
 }
 
 async function chooseFirstCourseAndFriend(page: Page): Promise<SelectedStudyInfo> {
@@ -138,7 +138,10 @@ async function expectReportDetail(page: Page, draft: ReportDraft, studyInfo: Sel
    const participantsCard = page.locator('div[data-slot="card"]').filter({ hasText: '참여 멤버 (' }).first();
    const coursesCard = page.locator('div[data-slot="card"]').filter({ hasText: '스터디 과목 (' }).first();
    const contentCard = reportDetailCard(page, '보고서 내용');
-   const imagesCard = page.locator('div[data-slot="card"]').filter({ hasText: `인증 사진 (${imageCount}장)` }).first();
+   const imagesCard = page
+      .locator('div[data-slot="card"]')
+      .filter({ hasText: `인증 사진 (${imageCount}장)` })
+      .first();
    const detailImages = imagesCard.locator('img[alt^="인증 사진 "]');
 
    await expect(page.getByRole('heading', { name: draft.title })).toBeVisible();
@@ -224,9 +227,11 @@ test.describe('스터디원 리포트 테스트', () => {
          await page.getByRole('button', { name: '제출' }).click();
 
          await expect(
-            page.locator('p.text-sm.text-destructive').filter({ hasText: '이미지는 파일당 5MB 이하만 업로드할 수 있습니다.' }),
+            page
+               .locator('p.text-sm.text-destructive')
+               .filter({ hasText: '이미지는 파일당 5MB 이하만 업로드할 수 있습니다.' }),
          ).toBeVisible();
-         await expect(await unexpectedUploadRequest).toBeNull();
+         expect(await unexpectedUploadRequest).toBeNull();
          await expect(page).toHaveURL(new RegExp(`${paths.reports.add}$`));
          await expect(reportTitleCell(page, draft.title)).toHaveCount(0);
       });
@@ -238,7 +243,9 @@ test.describe('스터디원 리포트 테스트', () => {
       await page.locator('#image-upload').setInputFiles(path.join(imageDirPath, 'test_7MB.jpg'));
 
       await expect(
-         page.locator('p.text-sm.text-destructive').filter({ hasText: '이미지는 파일당 5MB 이하만 업로드할 수 있습니다.' }),
+         page
+            .locator('p.text-sm.text-destructive')
+            .filter({ hasText: '이미지는 파일당 5MB 이하만 업로드할 수 있습니다.' }),
       ).toBeVisible();
       await expect(page.locator('img[alt^="새 이미지"]')).toHaveCount(0);
    });
@@ -264,7 +271,9 @@ test.describe('스터디원 리포트 테스트', () => {
          await page.getByRole('button', { name: '제출' }).click();
 
          await expect(
-            page.locator('p.text-sm.text-destructive').filter({ hasText: '이미지는 파일당 5MB 이하만 업로드할 수 있습니다.' }),
+            page
+               .locator('p.text-sm.text-destructive')
+               .filter({ hasText: '이미지는 파일당 5MB 이하만 업로드할 수 있습니다.' }),
          ).toBeVisible();
          await expect(page).toHaveURL(new RegExp(`${paths.reports.add}$`));
          await expect(reportTitleCell(page, draft.title)).toHaveCount(0);
@@ -287,8 +296,6 @@ test.describe('스터디원 리포트 테스트', () => {
 
       await expect(page.getByText(`${REPORT_CONTENT_MAX_LENGTH + 1} / ${REPORT_CONTENT_MAX_LENGTH}자`)).toBeVisible();
       await expect(page.getByRole('button', { name: '제출' })).toBeDisabled();
-      await expect(
-         page.getByText(`보고서 내용은 ${REPORT_CONTENT_MAX_LENGTH}자 이하로 작성해주세요.`),
-      ).toBeVisible();
+      await expect(page.getByText(`보고서 내용은 ${REPORT_CONTENT_MAX_LENGTH}자 이하로 작성해주세요.`)).toBeVisible();
    });
 });

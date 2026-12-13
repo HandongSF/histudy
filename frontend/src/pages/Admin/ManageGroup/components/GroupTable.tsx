@@ -5,7 +5,7 @@ import { SimpleCourse } from '@/interface/course';
 import { Group } from '@/interface/group';
 import { GroupMemberWithStudyInfo, UnAssignedUser } from '@/interface/user';
 import { Check, Pencil, SearchIcon, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 const displayGroupText = (groupValue: number | null) => {
@@ -36,7 +36,7 @@ const GROUP_OPTIONS = [
    })),
 ];
 
-export default function GroupTable({ members, groups, refetch, loading }: GroupTableProps) {
+export default function GroupTable({ members, refetch, loading }: GroupTableProps) {
    const [editingMember, setEditingMember] = useState<EditUserRequest | null>(null);
 
    const [searchTerm, setSearchTerm] = useState('');

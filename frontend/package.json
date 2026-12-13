@@ -47,10 +47,10 @@
       "@tiptap/extension-underline": "^3.6.5",
       "@tiptap/react": "^3.6.5",
       "axios": "^1.6.7",
-      "dotenv": "^17.2.3",
       "browser-image-compression": "^2.0.2",
       "class-variance-authority": "^0.7.1",
       "clsx": "^2.1.1",
+      "dotenv": "^17.2.3",
       "embla-carousel": "^8.6.0",
       "embla-carousel-autoplay": "^8.6.0",
       "embla-carousel-react": "^8.6.0",
@@ -77,13 +77,12 @@
       "start": "vite",
       "build": "vite build",
       "preview": "vite preview",
-      "test": "playwright test"
-   },
-   "eslintConfig": {
-      "extends": [
-         "react-app",
-         "react-app/jest"
-      ]
+      "test": "playwright test",
+      "typecheck": "tsc --noEmit",
+      "lint": "oxlint",
+      "format": "prettier --write .",
+      "format:check": "prettier --check .",
+      "verify": "tsc --noEmit && oxlint && prettier --check ."
    },
    "browserslist": {
       "production": [
@@ -104,9 +103,11 @@
       "@types/react": "^19.1.8",
       "@types/react-dom": "^19.1.6",
       "@vitejs/plugin-react": "^4.2.1",
-      "prettier": "2.8.8",
+      "oxlint": "1.97.0",
+      "oxlint-tsgolint": "7.0.2009",
+      "prettier": "3.10.2",
       "tw-animate-css": "^1.3.4",
-      "typescript": "^5.8.3",
+      "typescript": "^7.0.2",
       "vite": "^5.4.20",
       "vite-plugin-svgr": "^4.2.0"
    }

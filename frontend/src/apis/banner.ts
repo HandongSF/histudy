@@ -39,13 +39,7 @@ export const createAdminBanner = async (payload: BannerFormPayload & { label: st
    return response.data;
 };
 
-export const updateAdminBanner = async ({
-   bannerId,
-   payload,
-}: {
-   bannerId: number;
-   payload: BannerFormPayload;
-}) => {
+export const updateAdminBanner = async ({ bannerId, payload }: { bannerId: number; payload: BannerFormPayload }) => {
    const response = await axiosInstance.patch<AdminBanner>(
       `/api/admin/banners/${bannerId}`,
       buildBannerFormData(payload),

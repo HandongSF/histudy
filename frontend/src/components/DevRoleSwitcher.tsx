@@ -7,6 +7,8 @@ import { useHIStateValue } from '@/hooks/HIState';
 import { roleState } from '@/store/HISAtom';
 import { useAuth } from '@/hooks/auth';
 import { userLogin } from '@/apis/users';
+import { formatApiErrorMessage } from '@/utils/apiError';
+import { toast } from 'sonner';
 
 interface RoleInfo {
    label: string;
@@ -46,11 +48,13 @@ export function DevRoleSwitcher() {
       if (role === 'NONUSER') {
          logout();
       } else {
-         userLogin(ROLE_MAPPER[role].sub).then((response) => {
-            if (response.isRegistered === true) {
-               login(response.tokens.accessToken, response.tokens.refreshToken, response.role);
-            }
-         });
+         userLogin(ROLE_MAPPER[role].sub)
+            .then((response) => {
+               if (response.isRegistered === true) {
+                  login(response.tokens.accessToken, response.tokens.refreshToken, response.role);
+               }
+            })
+            .catch((error) => toast.error(formatApiErrorMessage(error, '역할 전환에 실패했습니다.')));
       }
    };
    return (

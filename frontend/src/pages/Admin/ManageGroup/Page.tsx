@@ -37,8 +37,8 @@ export default function MatchedGroupListPage() {
             groups={groups}
             loading={groupsLoading}
             refetch={() => {
-               groupsRefetch();
-               ungroupsRefetch();
+               void groupsRefetch();
+               void ungroupsRefetch();
             }}
             members={flatGroups}
          />
@@ -49,8 +49,8 @@ export default function MatchedGroupListPage() {
             groups={groups}
             loading={ungroupsLoading}
             refetch={() => {
-               groupsRefetch();
-               ungroupsRefetch();
+               void groupsRefetch();
+               void ungroupsRefetch();
             }}
             members={flatUngroups}
          />
