@@ -11,10 +11,14 @@ public class GroupAuditListener {
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = false)
   public void onGroupMemberChanged(GroupMemberChangedEvent event) {
     AuditContext context = event.context();
-    log.info("group_member_changed request_id={} actor_id={} role={} academic_term_id={}"
+    log.info(
+        "group_member_changed request_id={} actor_id={} role={} academic_term_id={}"
             + " target_user_id={} previous_group_id={} new_group_id={} result=success",
-        context.requestId(), context.actorId() == null ? "unknown" : context.actorId(),
-        context.role().name(), event.academicTermId(), event.targetUserId(),
+        context.requestId(),
+        context.actorId() == null ? "unknown" : context.actorId(),
+        context.role().name(),
+        event.academicTermId(),
+        event.targetUserId(),
         event.previousGroupId() == null ? "none" : event.previousGroupId(),
         event.newGroupId() == null ? "none" : event.newGroupId());
   }
@@ -22,10 +26,14 @@ public class GroupAuditListener {
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = false)
   public void onEmptyGroupsCleaned(EmptyGroupsCleanedEvent event) {
     AuditContext context = event.context();
-    log.info("empty_groups_cleaned request_id={} actor_id={} role={} academic_term_id={}"
+    log.info(
+        "empty_groups_cleaned request_id={} actor_id={} role={} academic_term_id={}"
             + " deleted_group_count={} preserved_group_count={} result=success",
-        context.requestId(), context.actorId() == null ? "unknown" : context.actorId(),
-        context.role().name(), event.academicTermId(), event.deletedGroupCount(),
+        context.requestId(),
+        context.actorId() == null ? "unknown" : context.actorId(),
+        context.role().name(),
+        event.academicTermId(),
+        event.deletedGroupCount(),
         event.preservedGroupCount());
   }
 }

@@ -1,11 +1,11 @@
 package edu.handong.csee.histudy.controller;
 
 import edu.handong.csee.histudy.domain.Role;
-import edu.handong.csee.histudy.observability.audit.AuditContextResolver;
 import edu.handong.csee.histudy.dto.CourseDto;
 import edu.handong.csee.histudy.dto.CourseIdDto;
 import edu.handong.csee.histudy.exception.ForbiddenException;
 import edu.handong.csee.histudy.exception.InvalidCourseCsvException;
+import edu.handong.csee.histudy.observability.audit.AuditContextResolver;
 import edu.handong.csee.histudy.service.CourseService;
 import edu.handong.csee.histudy.util.CSVResolver;
 import edu.handong.csee.histudy.util.CourseCSV;
@@ -39,7 +39,8 @@ public class CourseController {
       }
       validateCsvFile(file);
       List<CourseCSV> courseData = CSVResolver.of(file).resolve();
-      courseService.replaceCourses(courseData, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      courseService.replaceCourses(
+          courseData, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
       return ResponseEntity.status(HttpStatus.CREATED).build();
     }
     throw new ForbiddenException();
@@ -62,7 +63,8 @@ public class CourseController {
   @PostMapping("/delete")
   public int deleteCourse(@RequestBody CourseIdDto dto, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.ADMIN)) {
-      return courseService.deleteCourse(dto, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      return courseService.deleteCourse(
+          dto, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
     }
     throw new ForbiddenException();
   }
@@ -71,7 +73,8 @@ public class CourseController {
   public ResponseEntity<Void> deleteCurrentCourse(
       @PathVariable Long courseId, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.ADMIN)) {
-      courseService.deleteCurrentCourse(courseId, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      courseService.deleteCurrentCourse(
+          courseId, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
       return ResponseEntity.noContent().build();
     }
     throw new ForbiddenException();

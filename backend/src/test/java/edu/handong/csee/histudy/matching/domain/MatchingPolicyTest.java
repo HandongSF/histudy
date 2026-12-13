@@ -115,7 +115,9 @@ class MatchingPolicyTest {
     List<StudyGroup> result = matchingPolicy.match(applicants, currentTerm, 1);
 
     // Then
-    assertThat(result).singleElement().satisfies(group -> assertThat(group.getMembers()).hasSize(5));
+    assertThat(result)
+        .singleElement()
+        .satisfies(group -> assertThat(group.getMembers()).hasSize(5));
     assertThat(applicants).filteredOn(applicant -> !applicant.hasStudyGroup()).hasSize(1);
   }
 
@@ -128,7 +130,9 @@ class MatchingPolicyTest {
     List<StudyGroup> result = matchingPolicy.match(applicants, currentTerm, 1);
 
     // Then
-    assertThat(result).singleElement().satisfies(group -> assertThat(group.getMembers()).hasSize(5));
+    assertThat(result)
+        .singleElement()
+        .satisfies(group -> assertThat(group.getMembers()).hasSize(5));
     assertThat(applicants).filteredOn(applicant -> !applicant.hasStudyGroup()).hasSize(2);
   }
 

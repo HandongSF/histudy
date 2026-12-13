@@ -2,8 +2,8 @@ package edu.handong.csee.histudy.observability;
 
 import edu.handong.csee.histudy.domain.Role;
 import io.jsonwebtoken.Claims;
-import jakarta.servlet.FilterChain;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -50,7 +50,10 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
       filterChain.doFilter(request, response);
       status = response.getStatus();
     } catch (IOException | ServletException | RuntimeException exception) {
-      status = response.isCommitted() ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+      status =
+          response.isCommitted()
+              ? response.getStatus()
+              : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
       throw exception;
     } finally {
       try {

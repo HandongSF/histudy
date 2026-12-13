@@ -8,6 +8,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Getter
 public abstract class FriendshipRequest {
-    private final User user;
-    private final RequestStatus status;
+  private final User user;
+  private final RequestStatus status;
 }

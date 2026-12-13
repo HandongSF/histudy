@@ -8,5 +8,4 @@ public record ReportChangeRejectedEvent(
     Objects.requireNonNull(context, "context must not be null");
     Objects.requireNonNull(operation, "operation must not be null");
   }
-
 }

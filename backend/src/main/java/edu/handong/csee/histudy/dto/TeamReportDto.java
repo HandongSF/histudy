@@ -12,14 +12,13 @@ import lombok.Setter;
 @AllArgsConstructor
 public class TeamReportDto {
 
-    @Deprecated
-    private long group;
+  @Deprecated private long group;
 
-    private Integer tag;
+  private Integer tag;
 
-    private List<UserDto.UserBasic> members;
+  private List<UserDto.UserBasic> members;
 
-    private long totalTime;
+  private long totalTime;
 
-    List<ReportDto.ReportBasic> reports;
+  List<ReportDto.ReportBasic> reports;
 }

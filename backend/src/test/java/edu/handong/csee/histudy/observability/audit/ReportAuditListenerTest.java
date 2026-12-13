@@ -29,15 +29,24 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@DataJpaTest(properties = {
-    "spring.datasource.url=jdbc:h2:mem:report-audit;NON_KEYWORDS=USER",
-    "spring.jpa.hibernate.ddl-auto=create-drop",
-    "custom.jwt.issuer=https://private.example", "custom.resource.path=/images"
-})
+@DataJpaTest(
+    properties = {
+      "spring.datasource.url=jdbc:h2:mem:report-audit;NON_KEYWORDS=USER",
+      "spring.jpa.hibernate.ddl-auto=create-drop",
+      "custom.jwt.issuer=https://private.example",
+      "custom.resource.path=/images"
+    })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ReportService.class, ReportAuditListener.class, ImagePathMapper.class,
-    AcademicTermRepositoryImpl.class, UserRepositoryImpl.class, CourseRepositoryImpl.class,
-    StudyGroupRepositoryImpl.class, StudyReportRepositoryImpl.class})
+@Import({
+  ReportService.class,
+  ReportAuditListener.class,
+  ImagePathMapper.class,
+  AcademicTermRepositoryImpl.class,
+  UserRepositoryImpl.class,
+  CourseRepositoryImpl.class,
+  StudyGroupRepositoryImpl.class,
+  StudyReportRepositoryImpl.class
+})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ReportAuditListenerTest {
   @Autowired private EntityManager entityManager;
@@ -59,33 +68,45 @@ class ReportAuditListenerTest {
   @BeforeEach
   void setUp() {
     transaction = new TransactionTemplate(transactionManager);
-    transaction.executeWithoutResult(status -> {
-      entityManager.createQuery("update AcademicTerm a set a.isCurrent = false").executeUpdate();
-      AcademicTerm term = AcademicTerm.builder().academicYear(2026)
-          .semester(TermType.SPRING).isCurrent(true).build();
-      entityManager.persist(term);
-      termId = term.getAcademicTermId();
-      Course course = Course.builder().name("private-course").code("TEST")
-          .professor("private-professor").academicTerm(term).build();
-      entityManager.persist(course);
-      courseId = course.getCourseId();
-      email = UUID.randomUUID() + "@private.example";
-      User user = User.builder().email(email).name("private-name").role(Role.MEMBER).build();
-      entityManager.persist(user);
-      userId = user.getUserId();
-      StudyApplicant applicant = StudyApplicant.of(term, user, List.of(), List.of(course));
-      StudyGroup group = StudyGroup.of(1, term, List.of(applicant));
-      entityManager.persist(group);
-      groupId = group.getStudyGroupId();
-      StudyReport report = report(group, user, course);
-      entityManager.persist(report);
-      reportId = report.getStudyReportId();
-      StudyGroup otherGroup = StudyGroup.of(2, term, List.of());
-      entityManager.persist(otherGroup);
-      StudyReport otherReport = report(otherGroup, user, course);
-      entityManager.persist(otherReport);
-      otherReportId = otherReport.getStudyReportId();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          entityManager
+              .createQuery("update AcademicTerm a set a.isCurrent = false")
+              .executeUpdate();
+          AcademicTerm term =
+              AcademicTerm.builder()
+                  .academicYear(2026)
+                  .semester(TermType.SPRING)
+                  .isCurrent(true)
+                  .build();
+          entityManager.persist(term);
+          termId = term.getAcademicTermId();
+          Course course =
+              Course.builder()
+                  .name("private-course")
+                  .code("TEST")
+                  .professor("private-professor")
+                  .academicTerm(term)
+                  .build();
+          entityManager.persist(course);
+          courseId = course.getCourseId();
+          email = UUID.randomUUID() + "@private.example";
+          User user = User.builder().email(email).name("private-name").role(Role.MEMBER).build();
+          entityManager.persist(user);
+          userId = user.getUserId();
+          StudyApplicant applicant = StudyApplicant.of(term, user, List.of(), List.of(course));
+          StudyGroup group = StudyGroup.of(1, term, List.of(applicant));
+          entityManager.persist(group);
+          groupId = group.getStudyGroupId();
+          StudyReport report = report(group, user, course);
+          entityManager.persist(report);
+          reportId = report.getStudyReportId();
+          StudyGroup otherGroup = StudyGroup.of(2, term, List.of());
+          entityManager.persist(otherGroup);
+          StudyReport otherReport = report(otherGroup, user, course);
+          entityManager.persist(otherReport);
+          otherReportId = otherReport.getStudyReportId();
+        });
     context = new AuditContext("report-request", userId, Role.MEMBER);
     appender = new ListAppender<>();
     appender.start();
@@ -104,11 +125,12 @@ class ReportAuditListenerTest {
     // given
     ReportCommand command = command();
     // when
-    transaction.executeWithoutResult(status -> {
-      service.createReport(command, email, context);
-      assertThat(appender.list).isEmpty();
-      MDC.put("request_id", "unrelated-request");
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          service.createReport(command, email, context);
+          assertThat(appender.list).isEmpty();
+          MDC.put("request_id", "unrelated-request");
+        });
     // then
     assertSuccess("report_created", 1);
     assertThat(appender.list.get(0).getFormattedMessage()).doesNotContain("unrelated-request");
@@ -119,10 +141,11 @@ class ReportAuditListenerTest {
     // given
     ReportCommand command = new ReportCommand(null, null, null, List.of(), List.of(), List.of());
     // when
-    transaction.executeWithoutResult(status -> {
-      assertThat(service.updateReport(reportId, command, email, context)).isTrue();
-      assertThat(appender.list).isEmpty();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          assertThat(service.updateReport(reportId, command, email, context)).isTrue();
+          assertThat(appender.list).isEmpty();
+        });
     // then
     assertSuccess("report_updated", 0);
   }
@@ -131,13 +154,15 @@ class ReportAuditListenerTest {
   void 삭제후_커밋하면_삭제전_건수를_기록한다() {
     // given
     // when
-    transaction.executeWithoutResult(status -> {
-      assertThat(service.deleteReport(reportId, email, context)).isTrue();
-      assertThat(appender.list).isEmpty();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          assertThat(service.deleteReport(reportId, email, context)).isTrue();
+          assertThat(appender.list).isEmpty();
+        });
     // then
     assertSuccess("report_deleted", 1);
-    StudyReport deleted = transaction.execute(status -> entityManager.find(StudyReport.class, reportId));
+    StudyReport deleted =
+        transaction.execute(status -> entityManager.find(StudyReport.class, reportId));
     assertThat(deleted).isNull();
   }
 
@@ -145,19 +170,27 @@ class ReportAuditListenerTest {
   void 생성수정삭제를_롤백하면_완료로그가_없고_데이터가_유지된다() {
     // given
     // when
-    transaction.executeWithoutResult(status -> {
-      service.createReport(command(), email, context);
-      service.updateReport(reportId, command(), email, context);
-      service.deleteReport(reportId, email, context);
-      status.setRollbackOnly();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          service.createReport(command(), email, context);
+          service.updateReport(reportId, command(), email, context);
+          service.deleteReport(reportId, email, context);
+          status.setRollbackOnly();
+        });
     // then
     assertThat(appender.list).isEmpty();
-    String title = transaction.execute(status -> entityManager.find(StudyReport.class, reportId).getTitle());
+    String title =
+        transaction.execute(status -> entityManager.find(StudyReport.class, reportId).getTitle());
     assertThat(title).isEqualTo("private-title");
-    Long count = transaction.execute(status -> entityManager.createQuery(
-        "select count(r) from StudyReport r where r.studyGroup.studyGroupId = :id", Long.class)
-        .setParameter("id", groupId).getSingleResult());
+    Long count =
+        transaction.execute(
+            status ->
+                entityManager
+                    .createQuery(
+                        "select count(r) from StudyReport r where r.studyGroup.studyGroupId = :id",
+                        Long.class)
+                    .setParameter("id", groupId)
+                    .getSingleResult());
     assertThat(count).isEqualTo(1);
   }
 
@@ -165,10 +198,14 @@ class ReportAuditListenerTest {
   void 이벤트발행후_flush가_실패하면_완료로그가_없다() {
     // given
     // when then
-    assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
-      service.updateReport(reportId, command(), email, context);
-      entityManager.find(User.class, userId).edit(null, "x".repeat(256));
-    })).isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(
+            () ->
+                transaction.executeWithoutResult(
+                    status -> {
+                      service.updateReport(reportId, command(), email, context);
+                      entityManager.find(User.class, userId).edit(null, "x".repeat(256));
+                    }))
+        .isInstanceOf(RuntimeException.class);
     assertThat(appender.list).isEmpty();
   }
 
@@ -176,27 +213,36 @@ class ReportAuditListenerTest {
   void 없거나_타그룹인_보고서_변경거절은_롤백에도_같은사유로_기록한다() {
     // given
     // when
-    transaction.executeWithoutResult(status -> {
-      for (Long id : List.of(Long.MAX_VALUE, otherReportId)) {
-        assertThat(service.updateReport(id, command(), email, context)).isFalse();
-        assertThat(service.deleteReport(id, email, context)).isFalse();
-      }
-      status.setRollbackOnly();
-    });
+    transaction.executeWithoutResult(
+        status -> {
+          for (Long id : List.of(Long.MAX_VALUE, otherReportId)) {
+            assertThat(service.updateReport(id, command(), email, context)).isFalse();
+            assertThat(service.deleteReport(id, email, context)).isFalse();
+          }
+          status.setRollbackOnly();
+        });
     // then
-    assertThat(appender.list).hasSize(4).allSatisfy(event -> {
-      assertThat(event.getThrowableProxy()).isNull();
-      assertThat(event.getFormattedMessage()).contains("result=rejected",
-          "reason_code=RESOURCE_UNAVAILABLE", "request_id=report-request")
-          .doesNotContain("academic_term_id", "group_id", "participant_count", "private", "@");
-    });
+    assertThat(appender.list)
+        .hasSize(4)
+        .allSatisfy(
+            event -> {
+              assertThat(event.getThrowableProxy()).isNull();
+              assertThat(event.getFormattedMessage())
+                  .contains(
+                      "result=rejected",
+                      "reason_code=RESOURCE_UNAVAILABLE",
+                      "request_id=report-request")
+                  .doesNotContain(
+                      "academic_term_id", "group_id", "participant_count", "private", "@");
+            });
   }
 
   @Test
   void 트랜잭션없는_성공이벤트는_기록하지_않는다() {
     // given
-    ReportChangedEvent event = new ReportChangedEvent(context,
-        ReportChangedEvent.Operation.CREATED, termId, groupId, reportId, 1, 1, 1);
+    ReportChangedEvent event =
+        new ReportChangedEvent(
+            context, ReportChangedEvent.Operation.CREATED, termId, groupId, reportId, 1, 1, 1);
     // when
     publisher.publishEvent(event);
     // then
@@ -204,26 +250,48 @@ class ReportAuditListenerTest {
   }
 
   private ReportCommand command() {
-    return new ReportCommand("private-updated-title", "private-content", 90L,
-        List.of(userId, Long.MAX_VALUE), List.of("https://private.example/images/private.png"),
+    return new ReportCommand(
+        "private-updated-title",
+        "private-content",
+        90L,
+        List.of(userId, Long.MAX_VALUE),
+        List.of("https://private.example/images/private.png"),
         List.of(courseId, Long.MAX_VALUE));
   }
 
   private StudyReport report(StudyGroup group, User user, Course course) {
-    return StudyReport.builder().title("private-title").content("private-content")
-        .totalMinutes(60).studyGroup(group).participants(List.of(user))
-        .images(List.of("private.png")).courses(List.of(course)).build();
+    return StudyReport.builder()
+        .title("private-title")
+        .content("private-content")
+        .totalMinutes(60)
+        .studyGroup(group)
+        .participants(List.of(user))
+        .images(List.of("private.png"))
+        .courses(List.of(course))
+        .build();
   }
 
   private void assertSuccess(String name, int count) {
-    assertThat(appender.list).singleElement().satisfies(event -> {
-      assertThat(event.getLevel()).isEqualTo(Level.INFO);
-      assertThat(event.getThrowableProxy()).isNull();
-      assertThat(event.getFormattedMessage()).contains(name, "request_id=report-request",
-          "actor_id=" + userId, "role=MEMBER", "academic_term_id=" + termId,
-          "group_id=" + groupId, "report_id=", "result=success",
-          "participant_count=" + count, "course_count=" + count, "image_count=" + count)
-          .doesNotContain("reason_code", "private", "@", "token");
-    });
+    assertThat(appender.list)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.getLevel()).isEqualTo(Level.INFO);
+              assertThat(event.getThrowableProxy()).isNull();
+              assertThat(event.getFormattedMessage())
+                  .contains(
+                      name,
+                      "request_id=report-request",
+                      "actor_id=" + userId,
+                      "role=MEMBER",
+                      "academic_term_id=" + termId,
+                      "group_id=" + groupId,
+                      "report_id=",
+                      "result=success",
+                      "participant_count=" + count,
+                      "course_count=" + count,
+                      "image_count=" + count)
+                  .doesNotContain("reason_code", "private", "@", "token");
+            });
   }
 }

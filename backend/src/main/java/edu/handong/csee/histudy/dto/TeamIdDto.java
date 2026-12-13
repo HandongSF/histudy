@@ -11,5 +11,5 @@ import lombok.Setter;
 @AllArgsConstructor
 public class TeamIdDto {
 
-    private long groupId;
+  private long groupId;
 }

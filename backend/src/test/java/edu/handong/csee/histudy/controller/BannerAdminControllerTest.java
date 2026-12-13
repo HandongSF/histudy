@@ -1,10 +1,10 @@
 package edu.handong.csee.histudy.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
-import static org.assertj.core.api.Assertions.assertThat;
 
 import edu.handong.csee.histudy.controller.form.BannerReorderForm;
 import edu.handong.csee.histudy.domain.Banner;
@@ -28,7 +28,6 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
 
@@ -119,7 +118,8 @@ class BannerAdminControllerTest {
 
     MockMultipartFile emptyImage =
         new MockMultipartFile("image", "banner.png", "image/png", new byte[0]);
-    when(bannerService.createBanner(any(BannerCommand.class))).thenReturn(createAdminBannerInfo(1L));
+    when(bannerService.createBanner(any(BannerCommand.class)))
+        .thenReturn(createAdminBannerInfo(1L));
 
     // When
     mockMvc

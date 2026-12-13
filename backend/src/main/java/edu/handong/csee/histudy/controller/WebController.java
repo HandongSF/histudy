@@ -9,8 +9,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/error")
 public class WebController implements ErrorController {
 
-    @GetMapping
-    public String handleError() {
-        return "index.html";
-    }
+  @GetMapping
+  public String handleError() {
+    return "index.html";
+  }
 }

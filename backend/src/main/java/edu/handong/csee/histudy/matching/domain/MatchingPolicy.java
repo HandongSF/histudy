@@ -41,16 +41,12 @@ public class MatchingPolicy {
   }
 
   private List<StudyGroup> groupByFriends(
-      List<StudyApplicant> applicants,
-      AtomicInteger nextGroupTag,
-      AcademicTerm academicTerm) {
+      List<StudyApplicant> applicants, AtomicInteger nextGroupTag, AcademicTerm academicTerm) {
     Map<StudyApplicant, List<StudyApplicant>> friendshipMap = buildFriendshipMap(applicants);
 
     return new DFS<>(friendshipMap, MIN_FRIEND_GROUP_SIZE)
         .execute().stream()
-            .map(
-                friends ->
-                    StudyGroup.of(nextGroupTag.getAndIncrement(), academicTerm, friends))
+            .map(friends -> StudyGroup.of(nextGroupTag.getAndIncrement(), academicTerm, friends))
             .toList();
   }
 
@@ -72,9 +68,7 @@ public class MatchingPolicy {
   }
 
   private List<StudyGroup> groupByCoursePreference(
-      List<StudyApplicant> applicants,
-      AtomicInteger nextGroupTag,
-      AcademicTerm academicTerm) {
+      List<StudyApplicant> applicants, AtomicInteger nextGroupTag, AcademicTerm academicTerm) {
     List<PreferredCourse> coursePreferences =
         applicants.stream()
             .filter(applicant -> !applicant.hasStudyGroup())

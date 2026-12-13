@@ -68,6 +68,7 @@ class AuditContextResolverTest {
     // when then
     assertThatThrownBy(() -> resolver.resolve("admin@example.com", Role.ADMIN)).isSameAs(failure);
   }
+
   @Test
   void 필수_문맥이_없으면_생성시점에_거절한다() {
     // given when then
@@ -77,5 +78,4 @@ class AuditContextResolverTest {
         .isInstanceOf(NullPointerException.class);
     assertThat(new AuditContext(null, null, Role.ADMIN).requestId()).isEqualTo("unknown");
   }
-
 }

@@ -31,10 +31,7 @@ public class HttpClientConfig {
       requestFactory.setConnectTimeout(discordWebhookTimeoutMs);
       requestFactory.setReadTimeout(discordWebhookTimeoutMs);
       RestClient client =
-          RestClient.builder()
-              .baseUrl(discordWebhookUrlOr)
-              .requestFactory(requestFactory)
-              .build();
+          RestClient.builder().baseUrl(discordWebhookUrlOr).requestFactory(requestFactory).build();
       RestClientAdapter adapter = RestClientAdapter.create(client);
       HttpServiceProxyFactory factory = HttpServiceProxyFactory.builderFor(adapter).build();
 

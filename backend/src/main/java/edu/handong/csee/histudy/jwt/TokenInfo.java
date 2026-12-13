@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class TokenInfo {
-    private final String tokenType = "Bearer ";
-    private GrantType grantType;
-    private String token;
+  private final String tokenType = "Bearer ";
+  private GrantType grantType;
+  private String token;
 }

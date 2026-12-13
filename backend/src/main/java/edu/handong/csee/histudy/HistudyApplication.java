@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class HistudyApplication {
 
-    public static void main(String[] args) {
-        SpringApplication.run(HistudyApplication.class, args);
-    }
-
+  public static void main(String[] args) {
+    SpringApplication.run(HistudyApplication.class, args);
+  }
 }

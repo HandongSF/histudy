@@ -74,7 +74,8 @@ class RequestLoggingFilterTest {
                   .doesNotContain("secret-token-value")
                   .containsPattern("duration_ms=\\d+")
                   .contains("status=200");
-              assertThat(event.getMDCPropertyMap()).containsEntry(REQUEST_ID_MDC_KEY, "request-123");
+              assertThat(event.getMDCPropertyMap())
+                  .containsEntry(REQUEST_ID_MDC_KEY, "request-123");
             });
   }
 
@@ -120,8 +121,7 @@ class RequestLoggingFilterTest {
     // then
     assertThat(response.getStatus()).isEqualTo(200);
     assertThat(logAppender.list)
-        .anySatisfy(
-            event -> assertThat(event.getFormattedMessage()).contains("role=\"unknown\""));
+        .anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("role=\"unknown\""));
   }
 
   @Test
@@ -145,9 +145,10 @@ class RequestLoggingFilterTest {
     // given
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/test");
     MockHttpServletResponse response = new MockHttpServletResponse();
-    FilterChain failingChain = (servletRequest, servletResponse) -> {
-      throw new IOException("downstream failure");
-    };
+    FilterChain failingChain =
+        (servletRequest, servletResponse) -> {
+          throw new IOException("downstream failure");
+        };
 
     // when
     assertThatThrownBy(() -> filter.doFilter(request, response, failingChain))
@@ -155,8 +156,7 @@ class RequestLoggingFilterTest {
         .isInstanceOf(IOException.class);
 
     assertThat(logAppender.list)
-        .anySatisfy(
-            event -> assertThat(event.getFormattedMessage()).contains("status=500"));
+        .anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("status=500"));
   }
 
   @Test
@@ -164,12 +164,13 @@ class RequestLoggingFilterTest {
     // given
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/test");
     MockHttpServletResponse response = new MockHttpServletResponse();
-    FilterChain failingChain = (servletRequest, servletResponse) -> {
-      MockHttpServletResponse httpServletResponse = (MockHttpServletResponse) servletResponse;
-      httpServletResponse.setStatus(201);
-      httpServletResponse.flushBuffer();
-      throw new IOException("downstream failure");
-    };
+    FilterChain failingChain =
+        (servletRequest, servletResponse) -> {
+          MockHttpServletResponse httpServletResponse = (MockHttpServletResponse) servletResponse;
+          httpServletResponse.setStatus(201);
+          httpServletResponse.flushBuffer();
+          throw new IOException("downstream failure");
+        };
 
     // when
     assertThatThrownBy(() -> filter.doFilter(request, response, failingChain))
@@ -177,13 +178,11 @@ class RequestLoggingFilterTest {
         .isInstanceOf(IOException.class);
 
     assertThat(logAppender.list)
-        .anySatisfy(
-            event -> assertThat(event.getFormattedMessage()).contains("status=201"));
+        .anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("status=201"));
   }
 
   @Test
-  void 오류_디스패치가_재실행되면_기존_ID를_응답_헤더에_복원하고_로그를_중복하지_않는다()
-      throws Exception {
+  void 오류_디스패치가_재실행되면_기존_ID를_응답_헤더에_복원하고_로그를_중복하지_않는다() throws Exception {
     // given
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/test");
     MockHttpServletResponse initialResponse = new MockHttpServletResponse();

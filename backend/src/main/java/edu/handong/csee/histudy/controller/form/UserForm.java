@@ -10,11 +10,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserForm {
 
-    private String sub;
+  private String sub;
 
-    private String name;
+  private String name;
 
-    private String email;
+  private String email;
 
-    private String sid; // Student ID
+  private String sid; // Student ID
 }
