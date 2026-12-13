@@ -11,7 +11,7 @@ HIStudy 모노레포의 탐색 레이어입니다. 저장소 전반의 구조와
 | `Dockerfile`, `docker-compose.yml` | 프런트엔드 빌드 결과를 백엔드 jar에 포함한 단일 이미지 빌드 | `docs/deploy.md` |
 | `deploy/` | 서버가 Release의 jar를 가져가 교체·롤백하는 `deploy.sh`, 개발 서버용 `compose.dev.yml` | `docs/deploy.md` |
 | `.github/workflows/` | `ci.yml`(PR·머지 큐 검사), `release.yml`(`ci-gate`를 통과한 커밋의 jar를 GitHub Release에 게시: `main` push는 개발용 `dev`, `vX.Y.Z` 태그는 운영용), `claude-code-review.yml`(같은 저장소 PR: push마다 증분 AI 리뷰, 지적이 있으면 오토픽스, 자동 머지 켜기), `claude.yml`(`@claude` 멘션. 포크 PR 리뷰도 `@claude` 멘션으로 요청) | `docs/deploy.md` |
-| `.claude/skills/` | 프로젝트 Claude 스킬: `review`, `api-contract`, `verify`, `commit`, `pr` | 각 `SKILL.md` |
+| `.claude/skills/` | 프로젝트 Claude 스킬: `review`, `pr-review`(리뷰 워크플로 전용), `api-contract`, `verify`, `commit`, `pr` | 각 `SKILL.md` |
 | `docs/` | 저장소 공통 문서: 배포(`deploy.md`), 저장소 이전 기록(`migration/`) | - |
 
 ## 영역 간 계약

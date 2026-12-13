@@ -5,7 +5,7 @@ description: HIStudy 전용 코드리뷰 기준. 일반 리뷰가 다루지 않�
 
 # HIStudy 리뷰 기준
 
-일반적인 버그·보안·품질 리뷰는 리뷰 워크플로(`claude-code-review.yml`)의 프롬프트와 `AGENTS.md`가 담당합니다. 이 스킬은 그 위에 HIStudy 전용 항목만 더합니다.
+일반적인 버그·보안·품질 리뷰는 리뷰 워크플로(`claude-code-review.yml`)가 쓰는 `pr-review` 스킬과 `AGENTS.md`가 담당합니다. 이 스킬은 그 위에 HIStudy 전용 항목만 더합니다.
 
 ## 확인 항목
 
