@@ -1,9 +1,9 @@
 name: CI
 
+# No main push trigger: the merge queue commit is tested here and becomes the main commit as is.
+# release.yml publishes main pushes after checking that ci-gate passed on that commit.
 on:
   pull_request:
-  push:
-    branches: ["main"]
   # The merge queue needs "ci-gate" on its merge group commit, since it is a required check.
   merge_group:
   workflow_dispatch:
@@ -97,13 +97,3 @@ jobs:
 
       - name: All jobs passed
         run: echo "ok"
-
-  # Every main push publishes a build for the dev server to pick up.
-  release-dev:
-    name: Release dev build
-    needs: result
-    if: github.event_name == 'push'
-    permissions:
-      contents: write
-      checks: read
-    uses: ./.github/workflows/release.yml
