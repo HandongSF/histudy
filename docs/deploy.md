@@ -27,12 +27,12 @@ Vite가 빌드 시점에 번들에 넣는 값입니다. 브라우저에 그대�
 push하면 개발 서버에, `vX.Y.Z` 태그(예: `v1.4.0`)를 붙이면 운영 서버에 배포됩니다. `v1.4.0-rc1`, `vtest`처럼 형식이 다른 태그는 아무것도 하지 않습니다. CI는 jar를 GitHub Release에 올리기만 하고, 각 서버가 사용자 crontab으로 새 버전을 가져가 바꿔 끼웁니다(`deploy/deploy.sh`). 외부에서 서버로 들어가는 접속, self-hosted runner, sudo가 모두 필요 없습니다.
 
 ```
-main push → CI 검사 → release.yml → Release "dev"(프리릴리스)의 jar 교체 → 개발 서버가 2분 안에 가져감
+머지 큐 CI 통과 → main push → release.yml → Release "dev"(프리릴리스)의 jar 교체 → 개발 서버가 2분 안에 가져감
 vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리스) → 운영 서버가 2분 안에 가져감
 ```
 
-- 모든 `main` push가 개발 빌드를 올립니다(문서만 바뀌어도). 검사 잡이 하나라도 실패하면 올리지 않습니다.
-- 태그는 `main`에 있고 `ci-gate`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. 머지 직후 CI가 끝나기 전에 태그를 붙였다면, CI가 끝난 뒤 Actions에서 실패한 `Release`를 다시 실행합니다.
+- 모든 `main` push가 개발 빌드를 올립니다(문서만 바뀌어도). main 커밋은 머지 큐에서 검사한 커밋 그대로라 CI를 다시 돌리지 않고, `release.yml`이 그 커밋의 `ci-gate` 통과를 확인한 뒤 올립니다.
+- 태그는 `main`에 있고 `ci-gate`가 통과한 커밋에만 붙일 수 있습니다. 아니면 `release.yml`이 실패합니다. main 커밋은 머지 전에 큐에서 `ci-gate`를 통과하므로 머지 직후 바로 태그를 붙여도 됩니다.
 - 운영 서버는 버전 번호가 아니라 **가장 나중에 만든 릴리스**를 가져갑니다. `v1.4.0` 뒤에 그보다 예전 커밋에 `v1.3.1`을 붙이면 운영이 `v1.3.1`로 내려가므로, 태그는 항상 최신 `main` 커밋에 붙입니다.
 - Environment 변수 `VITE_CLIENT_ID`가 비어 있으면 빌드가 실패합니다(빈 값으로 빌드하면 Google 로그인이 깨지므로).
 - jar에는 비밀 값이 없습니다. 서버별 `application-<profile>.yml`은 서버에 둡니다.
@@ -151,7 +151,7 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 
 ## CI
 
-`.github/workflows/ci.yml`은 PR, `main` push, 머지 큐(`merge_group`)마다 모든 영역을 검사합니다. 바뀐 영역만 고르지 않는 대신 워크플로를 단순하게 둡니다(검사는 2분 안쪽).
+`.github/workflows/ci.yml`은 PR과 머지 큐(`merge_group`)마다 모든 영역을 검사합니다. 큐에서 검사한 커밋이 그대로 main 커밋이 되므로 main push에서는 다시 돌지 않습니다. 바뀐 영역만 고르지 않는 대신 워크플로를 단순하게 둡니다(검사는 2분 안쪽).
 
 | 잡 | 내용 |
 |---|---|
@@ -159,7 +159,6 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 | `Frontend check` | `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
 | `Deploy script check` | `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
 | `ci-gate` | 위 잡 중 실패가 있으면 실패. `main` 규칙셋의 필수 체크입니다 |
-| `Release dev build` | `main` push이고 검사가 통과하면 `release.yml` 호출 (위 "서버 배포" 참고). 문서만 바뀐 push도 게시되어 개발 서버가 재시작됩니다 |
 
 E2E(`pnpm test`)는 CI에서 돌지 않으니 로컬에서 실행합니다. 워크플로를 고친 뒤에는 `actionlint -ignore allow_fork_prs`로 검사합니다(actionlint가 이 액션 입력을 아직 모릅니다).
 
