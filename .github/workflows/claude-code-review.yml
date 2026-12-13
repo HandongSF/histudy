@@ -57,19 +57,26 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
-      # The action only gets its app token when this file matches the default branch, so a PR that
-      # changes it (three dots: changes on the PR side only) cannot be reviewed. Such PRs pass this
-      # check without auto-merge: a human reviews and merges them.
-      - name: Detect review workflow change
+      # The action only gets its app token when claude-code-review.yml matches the default branch,
+      # so a PR that changes it (three dots: changes on the PR side only) cannot be reviewed.
+      # Any PR touching .github/workflows/ can still be reviewed (if claude-code-review.yml is unchanged),
+      # but the Claude app token lacks workflows permission to enable auto-merge.
+      - name: Detect workflow changes
         id: gate
         run: |
           set -euo pipefail
-          if ! git diff --quiet "origin/$DEFAULT_BRANCH...HEAD" -- .github/workflows/claude-code-review.yml; then
+          changed=$(git diff --name-only --no-renames "origin/$DEFAULT_BRANCH...HEAD" -- .github/workflows/)
+          if grep -qxF '.github/workflows/claude-code-review.yml' <<<"$changed"; then
             echo "::warning::This PR changes the review workflow, which cannot review itself. Review and merge it by hand."
             gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --disable-auto || true
-            echo "self=true" >> "$GITHUB_OUTPUT"; exit 0
+            { echo "self=true"; echo "workflows=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
-          echo "self=false" >> "$GITHUB_OUTPUT"
+          workflows=false
+          if [ -n "$changed" ]; then
+            echo "::warning::This PR changes .github/workflows/, so the Claude app cannot enable auto-merge. Merge it by hand."
+            workflows=true
+          fi
+          { echo "self=false"; echo "workflows=$workflows"; } >> "$GITHUB_OUTPUT"
 
       # Reviews only what changed since Claude's last review on this PR. Falls back to the whole PR
       # when there is none, or when a force-push dropped the reviewed commit.
@@ -116,16 +123,15 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Temporary: shows tool calls and permission denials in the (public) log while the skill is new.
-          show_full_output: 'true'
           # Autofix pushes come from claude[bot]; their review runs must not be refused as bot-started.
           allowed_bots: 'claude[bot]'
           settings: '{"effortLevel": "medium"}'
-          # --auto-merge on the PR's first review only; Claude enables it, since auto-merge enabled
-          # with GITHUB_TOKEN never entered the merge queue.
+          # --auto-merge on the PR's first review only (skipped when .github/workflows/ changed, since
+          # the Claude app lacks workflows permission); Claude enables it because GITHUB_TOKEN auto-merge
+          # never entered the merge queue.
           prompt: >-
             /pr-review ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }} ${{ steps.summary.outputs.id }}
-            ${{ (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && '--auto-merge' || '' }}
+            ${{ steps.gate.outputs.workflows == 'false' && (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && '--auto-merge' || '' }}
           claude_args: >-
             --model claude-opus-5-5
             --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments:*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*),Bash(gh api --method PATCH repos/${{ github.repository }}/issues/comments/*),Agent"
@@ -161,9 +167,12 @@ jobs:
           set -euo pipefail
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
-          if [ -n "$id" ] && gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body | grep -q "${HEAD_SHA:0:7}\`까지의 변경을 리뷰하는 중"; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$SUMMARY_MARKER
+          if [ -n "$id" ]; then
+            body=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body)
+            if grep -qF "${HEAD_SHA:0:7}\`까지의 변경을 리뷰하는 중" <<<"$body"; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$SUMMARY_MARKER
           ⚠️ \`${HEAD_SHA:0:7}\` 리뷰가 끝나지 않았습니다. 실패한 \`claude-review\` 잡을 다시 실행하세요." > /dev/null
+            fi
           fi
 
   # The push runs CI and the next incremental review (app-token pushes trigger workflows).
@@ -233,6 +242,8 @@ jobs:
 
                gh api graphql -f query='query { repository(owner: "${{ github.repository_owner }}", name: "${{ github.event.repository.name }}") { pullRequest(number: ${{ env.PR }}) { reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { databaseId } } } } } } }'
                gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<thread id>"}) { thread { isResolved } } }'
+
+            참고: `gh` 명령은 Bash 호출 하나에 하나씩 실행하고, `&&`·`;`·`$(...)`와 본문 줄 앞 `#`(예: 마크다운 제목)는 쓰지 않습니다.
           claude_args: >-
             --model claude-opus-5-5
             --allowedTools "Edit,MultiEdit,Write,Bash(./gradlew:*),Bash(pnpm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git checkout:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews/${{ env.REVIEW_ID }}/comments:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/comments/*/replies:*),Bash(gh api graphql:*)"
