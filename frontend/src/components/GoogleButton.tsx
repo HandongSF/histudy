@@ -31,14 +31,15 @@ export default function GoogleButton() {
          toast.error('로그인에 실패하였습니다.');
          return;
       }
-      const decodedToken = jwtDecode(credentialResponse.credential) as JwtHIStudyPayload;
+      const { credential } = credentialResponse;
+      const decodedToken = jwtDecode(credential) as JwtHIStudyPayload;
 
       if (!decodedToken.sub) {
          toast.error('로그인에 실패하였습니다.');
          return;
       }
 
-      userLogin(decodedToken.sub)
+      userLogin(credential)
          .then((response) => {
             if (response.isRegistered === true) {
                login(response.tokens.accessToken, response.tokens.refreshToken, response.role);
@@ -56,7 +57,7 @@ export default function GoogleButton() {
                   return;
                }
                setIsRegisterModalState(true);
-               setUserLoginInfo(decodedToken);
+               setUserLoginInfo({ ...decodedToken, credential });
                return;
             }
 

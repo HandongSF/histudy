@@ -43,6 +43,12 @@ custom:
     secret: ${JWT_SECRET:YS1zdHJpbmctc2VjcmV0LWF0LWxlYXN0LTI1Ni1iaXRzLWxvbmc=} # Development use only
     access-token-expiry: 10800    # 3 hours
     refresh-token-expiry: 2592000 # 1 month
+  google:
+    # Define Google login properties.
+    ## - client-id: The OAuth client ID that issued the ID token. Same as VITE_CLIENT_ID of the frontend build. Login is rejected while it is empty.
+    ## - dev-login: Accept "dev:<sub>" as a credential to log in without Google. Local development only; never enable it on a public server.
+    client-id: ${GOOGLE_CLIENT_ID:}
+    dev-login: ${GOOGLE_DEV_LOGIN:false}
   path-patterns:
     # Define path patterns to include or exclude from the authentication.
     ## - exclude: The path patterns to exclude from the authentication.

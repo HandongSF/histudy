@@ -36,6 +36,7 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 - 운영 서버는 버전 번호가 아니라 **가장 나중에 만든 릴리스**를 가져갑니다. `v1.4.0` 뒤에 그보다 예전 커밋에 `v1.3.1`을 붙이면 운영이 `v1.3.1`로 내려가므로, 태그는 항상 최신 `main` 커밋에 붙입니다.
 - Environment 변수 `VITE_CLIENT_ID`가 비어 있으면 빌드가 실패합니다(빈 값으로 빌드하면 Google 로그인이 깨지므로).
 - jar에는 비밀 값이 없습니다. 서버별 `application-<profile>.yml`은 서버에 둡니다.
+- 서버 설정에 `custom.google.client-id`(또는 환경 변수 `GOOGLE_CLIENT_ID`)를 `VITE_CLIENT_ID`와 같은 값으로 넣어야 합니다. 비어 있으면 Google 로그인과 가입이 모두 거부됩니다. `custom.google.dev-login`은 로컬 개발에서만 켭니다.
 - 각 Release에는 `histudy.jar`와 `version.txt`(`<버전> <sha256>`)가 있습니다. 서버는 체크섬이 맞을 때만 배포합니다.
 
 ### 서버 명령

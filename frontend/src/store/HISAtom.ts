@@ -17,7 +17,7 @@ export const isRegisterModalState = createHISAtom<boolean>({
    default: false,
 });
 
-export const userLoginInfoState = createHISAtom<JwtHIStudyPayload | null>({
+export const userLoginInfoState = createHISAtom<(JwtHIStudyPayload & { credential: string }) | null>({
    key: 'userLoginInfo',
    default: null,
 });

@@ -9,20 +9,25 @@ import edu.handong.csee.histudy.controller.form.TokenForm;
 import edu.handong.csee.histudy.domain.Role;
 import edu.handong.csee.histudy.domain.StudyApplicant;
 import edu.handong.csee.histudy.domain.User;
+import edu.handong.csee.histudy.exception.InvalidCredentialException;
 import edu.handong.csee.histudy.jwt.GrantType;
 import edu.handong.csee.histudy.jwt.JwtPair;
 import edu.handong.csee.histudy.service.DiscordService;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier.GoogleIdentity;
 import edu.handong.csee.histudy.service.JwtService;
 import edu.handong.csee.histudy.service.UserService;
 import io.jsonwebtoken.Claims;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest({AuthController.class, ExceptionController.class})
@@ -35,6 +40,14 @@ class AuthControllerTest {
   @MockitoBean private JwtService jwtService;
 
   @MockitoBean private DiscordService discordService;
+
+  @MockitoBean private GoogleCredentialVerifier googleCredentialVerifier;
+
+  @BeforeEach
+  void stubValidCredential() {
+    when(googleCredentialVerifier.verify("google-id-token"))
+        .thenReturn(new GoogleIdentity("google-sub", "user@test.com", "handong.ac.kr", true));
+  }
 
   @Autowired private ObjectMapper objectMapper;
 
@@ -52,7 +65,7 @@ class AuthControllerTest {
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
     mockMvc
-        .perform(get("/api/auth/login").param("sub", "user@test.com"))
+        .perform(loginRequest())
         .andExpect(status().isOk())
         .andExpect(content().contentType("application/json;charset=UTF-8"))
         .andExpect(jsonPath("$.isRegistered").value(true))
@@ -61,23 +74,40 @@ class AuthControllerTest {
   }
 
   @Test
-  void 사용자가_파라미터없이로그인시_성공() throws Exception {
+  void 검증된_토큰의_sub로_사용자를_찾는다() throws Exception {
     User user = mock(User.class);
     when(user.getEmail()).thenReturn("user@test.com");
     when(user.getName()).thenReturn("Test User");
     when(user.getRole()).thenReturn(Role.USER);
 
-    JwtPair tokens = new JwtPair(List.of("access-token", "refresh-token"));
-
     when(userService.getUser(any())).thenReturn(user);
     when(userService.getUserInfo(anyString())).thenReturn(Optional.empty());
-    when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
+    when(jwtService.issueToken(anyString(), anyString(), any(Role.class)))
+        .thenReturn(new JwtPair(List.of("access-token", "refresh-token")));
 
+    mockMvc.perform(loginRequest()).andExpect(status().isOk());
+
+    verify(googleCredentialVerifier).verify("google-id-token");
+    verify(userService).getUser(Optional.of("google-sub"));
+  }
+
+  @Test
+  void 유효하지않은_토큰으로_로그인시_401() throws Exception {
+    doThrow(new InvalidCredentialException()).when(googleCredentialVerifier).verify(anyString());
+
+    mockMvc.perform(loginRequest()).andExpect(status().isUnauthorized());
+
+    verify(userService, never()).getUser(any());
+    verify(jwtService, never()).issueToken(anyString(), anyString(), any(Role.class));
+  }
+
+  @Test
+  void sub_파라미터로는_로그인할_수_없다() throws Exception {
     mockMvc
-        .perform(get("/api/auth/login"))
-        .andExpect(status().isOk())
-        .andExpect(content().contentType("application/json;charset=UTF-8"))
-        .andExpect(jsonPath("$.isRegistered").value(true));
+        .perform(get("/api/auth/login").param("sub", "google-sub"))
+        .andExpect(status().is4xxClientError());
+
+    verify(userService, never()).getUser(any());
   }
 
   @Test
@@ -132,7 +162,7 @@ class AuthControllerTest {
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
     mockMvc
-        .perform(get("/api/auth/login").param("sub", "member@test.com"))
+        .perform(loginRequest())
         .andExpect(status().isOk())
         .andExpect(content().contentType("application/json;charset=UTF-8"))
         .andExpect(jsonPath("$.role").value("MEMBER"));
@@ -151,9 +181,15 @@ class AuthControllerTest {
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
     mockMvc
-        .perform(get("/api/auth/login").param("sub", "admin@test.com"))
+        .perform(loginRequest())
         .andExpect(status().isOk())
         .andExpect(content().contentType("application/json;charset=UTF-8"))
         .andExpect(jsonPath("$.role").value("ADMIN"));
+  }
+
+  private static RequestBuilder loginRequest() {
+    return post("/api/auth/login")
+        .contentType(MediaType.APPLICATION_JSON_VALUE)
+        .content("{\"credential\":\"google-id-token\"}");
   }
 }

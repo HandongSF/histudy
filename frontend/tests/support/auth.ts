@@ -34,7 +34,8 @@ export async function loginAs(role: E2ETestableRole) {
       throw new Error(`${variableName} 환경 변수가 필요합니다.`);
    }
 
-   const loginResult = await userLogin(sub);
+   // The backend under test must enable custom.google.dev-login.
+   const loginResult = await userLogin(`dev:${sub}`);
 
    validateLoginResult(loginResult, role, variableName);
 

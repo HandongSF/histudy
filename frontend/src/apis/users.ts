@@ -4,16 +4,16 @@ import { TeamMember, User } from 'src/interface/user';
 import axiosInstance from '../utils/axiosInstance';
 import { BACKEND_BASE_URL } from '@/const/endpoints';
 
-type SignUpRequest = Pick<User, 'email' | 'name' | 'sid'> & {
-   sub: string;
+type SignUpRequest = Pick<User, 'name' | 'sid'> & {
+   credential: string;
 };
 
 interface SearchFriendResponse {
    users: User[];
 }
 
-export const userLogin = async (sub: string): Promise<AuthResponse> => {
-   const response = await axios.get(`${BACKEND_BASE_URL}/api/auth/login?sub=${sub}`);
+export const userLogin = async (credential: string): Promise<AuthResponse> => {
+   const response = await axios.post(`${BACKEND_BASE_URL}/api/auth/login`, { credential });
    return response.data;
 };
 

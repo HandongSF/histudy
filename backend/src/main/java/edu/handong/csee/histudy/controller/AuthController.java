@@ -1,5 +1,6 @@
 package edu.handong.csee.histudy.controller;
 
+import edu.handong.csee.histudy.controller.form.LoginForm;
 import edu.handong.csee.histudy.controller.form.TokenForm;
 import edu.handong.csee.histudy.domain.Role;
 import edu.handong.csee.histudy.domain.StudyApplicant;
@@ -9,6 +10,8 @@ import edu.handong.csee.histudy.exception.MissingTokenException;
 import edu.handong.csee.histudy.jwt.GrantType;
 import edu.handong.csee.histudy.jwt.JwtPair;
 import edu.handong.csee.histudy.jwt.TokenInfo;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier.GoogleIdentity;
 import edu.handong.csee.histudy.service.JwtService;
 import edu.handong.csee.histudy.service.UserService;
 import io.jsonwebtoken.Claims;
@@ -24,10 +27,12 @@ public class AuthController {
 
   private final UserService userService;
   private final JwtService jwtService;
+  private final GoogleCredentialVerifier googleCredentialVerifier;
 
-  @GetMapping("/login")
-  public ResponseEntity<UserDto.UserLogin> login(@RequestParam("sub") Optional<String> subOr) {
-    User user = userService.getUser(subOr);
+  @PostMapping("/login")
+  public ResponseEntity<UserDto.UserLogin> login(@RequestBody LoginForm loginForm) {
+    GoogleIdentity identity = googleCredentialVerifier.verify(loginForm.credential());
+    User user = userService.getUser(Optional.of(identity.sub()));
     Role role = determineEffectiveRole(user);
 
     JwtPair tokens = jwtService.issueToken(user.getEmail(), user.getName(), role);

@@ -37,7 +37,7 @@ export default function SignUpDialog() {
          return;
       }
 
-      if (!userLoginInfo || !userLoginInfo.sub) {
+      if (!userLoginInfo || !userLoginInfo.credential) {
          toast.error('로그인 정보가 없습니다.');
          return;
       }
@@ -46,8 +46,7 @@ export default function SignUpDialog() {
 
       try {
          const newUser = {
-            sub: userLoginInfo.sub,
-            email: userLoginInfo.email,
+            credential: userLoginInfo.credential,
             name: nameConverter(userLoginInfo.name),
             sid: sid,
          };

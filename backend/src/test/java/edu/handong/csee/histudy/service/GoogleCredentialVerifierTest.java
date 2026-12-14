@@ -1,0 +1,69 @@
+package edu.handong.csee.histudy.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import edu.handong.csee.histudy.exception.InvalidCredentialException;
+import edu.handong.csee.histudy.exception.MissingTokenException;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier.GoogleIdentity;
+import org.junit.jupiter.api.Test;
+
+class GoogleCredentialVerifierTest {
+
+  private static final String CLIENT_ID = "client-id.apps.googleusercontent.com";
+
+  @Test
+  void 형식이_잘못된_토큰은_거부한다() {
+    GoogleCredentialVerifier verifier = new GoogleCredentialVerifier(CLIENT_ID, false);
+
+    assertThatThrownBy(() -> verifier.verify("not-a-jwt"))
+        .isInstanceOf(InvalidCredentialException.class);
+    assertThatThrownBy(() -> verifier.verify("e30.e30.c2ln"))
+        .isInstanceOf(InvalidCredentialException.class);
+  }
+
+  @Test
+  void 토큰이_없으면_거부한다() {
+    GoogleCredentialVerifier verifier = new GoogleCredentialVerifier(CLIENT_ID, false);
+
+    assertThatThrownBy(() -> verifier.verify(null)).isInstanceOf(MissingTokenException.class);
+    assertThatThrownBy(() -> verifier.verify(" ")).isInstanceOf(MissingTokenException.class);
+  }
+
+  @Test
+  void 개발용_로그인은_설정을_켜지_않으면_거부한다() {
+    GoogleCredentialVerifier verifier = new GoogleCredentialVerifier(CLIENT_ID, false);
+
+    assertThatThrownBy(() -> verifier.verify("dev:test1"))
+        .isInstanceOf(InvalidCredentialException.class);
+  }
+
+  @Test
+  void 클라이언트_ID가_없으면_모든_토큰을_거부한다() {
+    GoogleCredentialVerifier verifier = new GoogleCredentialVerifier("", false);
+
+    assertThatThrownBy(() -> verifier.verify("e30.e30.c2ln"))
+        .isInstanceOf(InvalidCredentialException.class);
+  }
+
+  @Test
+  void 개발용_로그인을_켜면_sub만으로_식별한다() {
+    GoogleCredentialVerifier verifier = new GoogleCredentialVerifier("", true);
+
+    GoogleIdentity identity = verifier.verify("dev:test1");
+
+    assertThat(identity.sub()).isEqualTo("test1");
+    assertThat(identity.isSchoolAccount()).isTrue();
+  }
+
+  @Test
+  void 학교_도메인이면서_이메일이_확인된_계정만_학교_계정이다() {
+    assertThat(new GoogleIdentity("s", "a@handong.edu", "handong.edu", true).isSchoolAccount())
+        .isTrue();
+    assertThat(new GoogleIdentity("s", "a@handong.ac.kr", "handong.ac.kr", true).isSchoolAccount())
+        .isTrue();
+    assertThat(new GoogleIdentity("s", "a@gmail.com", null, true).isSchoolAccount()).isFalse();
+    assertThat(new GoogleIdentity("s", "a@handong.edu", "handong.edu", false).isSchoolAccount())
+        .isFalse();
+  }
+}

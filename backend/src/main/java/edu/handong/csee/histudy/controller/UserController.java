@@ -7,6 +7,8 @@ import edu.handong.csee.histudy.dto.CourseDto;
 import edu.handong.csee.histudy.dto.UserDto;
 import edu.handong.csee.histudy.exception.ForbiddenException;
 import edu.handong.csee.histudy.jwt.JwtPair;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier.GoogleIdentity;
 import edu.handong.csee.histudy.service.JwtService;
 import edu.handong.csee.histudy.service.UserService;
 import edu.handong.csee.histudy.service.command.SignUpCommand;
@@ -26,12 +28,16 @@ public class UserController {
 
   private final UserService userService;
   private final JwtService jwtService;
+  private final GoogleCredentialVerifier googleCredentialVerifier;
 
   @PostMapping("/api/users")
   public ResponseEntity<UserDto.UserLogin> createUser(@RequestBody UserForm userForm) {
+    GoogleIdentity identity = googleCredentialVerifier.verify(userForm.getCredential());
+    if (!identity.isSchoolAccount()) {
+      throw new ForbiddenException();
+    }
     SignUpCommand command =
-        new SignUpCommand(
-            userForm.getSub(), userForm.getName(), userForm.getEmail(), userForm.getSid());
+        new SignUpCommand(identity.sub(), userForm.getName(), identity.email(), userForm.getSid());
     userService.signUp(command);
     JwtPair tokens = jwtService.issueToken(command.email(), command.name(), Role.USER);
 
