@@ -1,7 +1,9 @@
 name: Claude Code Review
 
-# Same-repo PRs: every push gets one incremental review (a single PR review with inline threads),
-# written by the pr-review skill (the official code-review plugin, adapted).
+# Same-repo PRs: every push gets one incremental review (a single PR review with inline threads)
+# in 2 steps inside this job: Step 1 (pr-review-explore) runs 3 parallel exploration subagents,
+# and if any candidate issues are found, Step 2 (pr-review-verify) runs in a fresh Claude session
+# for independent cross-validation before posting. Clean (0-candidate) PRs skip Step 2.
 # If that review opens threads, the autofix job tries each of them once: it only handles the threads
 # of the review just posted. After MAX_AUTOFIX_STREAK autofix commits in a row (no human commit in
 # between) it stops, so review/fix cannot loop. Threads it leaves open stay for a human reviewer.
@@ -16,7 +18,7 @@ env:
   # Header of autofix commits; also how the streak below is counted.
   AUTOFIX_COMMIT: 'fix: 자동 리뷰 지적 반영'
   MAX_AUTOFIX_STREAK: 2
-  # Starts the body of every review this workflow posts (also written in the pr-review skill). Thread replies are reviews too (pointing at
+  # Starts the body of every review this workflow posts (also written in .claude/scripts/review_pipeline.py). Thread replies are reviews too (pointing at
   # the head when posted), so the marker is what tells our reviews apart from them.
   REVIEW_MARKER: '<!-- claude-review -->'
   # Starts the one PR comment that says "reviewing" during a run and holds the decision summary after.
@@ -116,9 +118,10 @@ jobs:
             --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
           echo "id=${id:-new}" >> "$GITHUB_OUTPUT"
 
-      # The review prompt is the pr-review skill (the official code-review plugin, adapted). The action
-      # restores .claude/ and AGENTS.md from the PR's base branch, so a PR cannot change how it is reviewed.
-      - name: Review
+      # Step 1: parallel exploration (3 subagents) writes .review-context/candidates.json.
+      # Fast-paths 0-candidate PRs by posting immediately; leaves >= 1 candidates for Step 2.
+      # The action restores .claude/ and CLAUDE.md from the PR's base branch, so a PR cannot tamper with skills or scripts.
+      - name: Explore
         if: steps.scope.outputs.skip == 'false'
         uses: anthropics/claude-code-action@v1
         with:
@@ -130,19 +133,100 @@ jobs:
           # the Claude app lacks workflows permission); Claude enables it because GITHUB_TOKEN auto-merge
           # never entered the merge queue.
           prompt: >-
-            /pr-review ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }} ${{ steps.summary.outputs.id }}
+            /pr-review-explore ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }} ${{ steps.summary.outputs.id }}
             ${{ steps.gate.outputs.workflows == 'false' && (github.event.action != 'synchronize' || steps.scope.outputs.first == 'true') && '--auto-merge' || '' }}
           claude_args: >-
             --model claude-opus-5-5
-            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments:*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*),Bash(gh api --method PATCH repos/${{ github.repository }}/issues/comments/*),Agent"
-            --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh pr merge ${{ env.PR }} --repo ${{ github.repository }} --auto --squash),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments:*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*),Bash(gh api --method PATCH repos/${{ github.repository }}/issues/comments/*),Bash(python3 .claude/scripts/review_pipeline.py:*),Edit(./.review-context/**),Agent"
+            --disallowedTools "MultiEdit,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
 
-      # Fails the required check when Claude did not post, so a PR never merges unreviewed.
+      # Deterministic gate between Step 1 and Step 2: ensures no non-sensitive tracked files changed
+      # (sensitive paths restored by claude-code-action may match HEAD or origin/$BASE_REF), validates
+      # candidates.json using the base branch's script, and blocks premature Step 1 review posting.
+      - name: Validate exploration
+        id: explore_gate
+        if: steps.scope.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          dirty=$(git status --porcelain --untracked-files=no -- \
+            ':!.claude' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.mcp.json' ':!.claude.json' ':!.gitmodules' ':!.ripgreprc' ':!.husky')
+          if [ -n "$dirty" ]; then
+            echo "::error::Step 1 modified tracked repository files."
+            printf '%s\n' "$dirty"
+            exit 1
+          fi
+          while IFS= read -r p; do
+            [ -n "$p" ] || continue
+            if ! git diff --quiet "origin/$BASE_REF" -- "$p"; then
+              echo "::error::Step 1 modified sensitive path $p beyond base restoration."
+              exit 1
+            fi
+          done < <(git diff --name-only HEAD -- .claude CLAUDE.md CLAUDE.local.md .mcp.json .claude.json .gitmodules .ripgreprc .husky)
+          script="$RUNNER_TEMP/review_pipeline.py"
+          if ! git cat-file -e "origin/$BASE_REF:.claude/scripts/review_pipeline.py" 2>/dev/null; then
+            echo "::error::Missing .claude/scripts/review_pipeline.py on origin/$BASE_REF."
+            exit 1
+          fi
+          git show "origin/$BASE_REF:.claude/scripts/review_pipeline.py" > "$script"
+          out=$(python3 "$script" validate-candidates \
+            --input .review-context/candidates.json \
+            --max-candidates 10 \
+            --github-output "$GITHUB_OUTPUT")
+          printf '%s\n' "$out"
+          if grep -q 'need_verify=true' <<<"$out"; then
+            early=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" --paginate \
+              --jq '.[] | select(.user.login == "claude[bot]" and .commit_id == env.HEAD_SHA and ((.body // "") | startswith(env.REVIEW_MARKER))) | .id' | tail -n 1)
+            if [ -n "$early" ]; then
+              echo "::error::Step 1 posted a review ($early) for $HEAD_SHA despite producing candidates for Step 2."
+              exit 1
+            fi
+          fi
+
+      # Step 2: completely fresh Claude session (no Step 1 conversation history) to eliminate
+      # confirmation bias. Runs only when Step 1 produced >= 1 candidate issue.
+      - name: Verify and post
+        if: steps.explore_gate.outputs.need_verify == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: 'claude[bot]'
+          settings: '{"effortLevel": "medium"}'
+          prompt: >-
+            /pr-review-verify ${{ github.repository }} ${{ env.PR }} ${{ env.HEAD_SHA }} ${{ steps.scope.outputs.range }} origin/${{ env.BASE_REF }}...${{ env.HEAD_SHA }} ${{ steps.explore_gate.outputs.summary_comment_id }} .review-context/candidates.json
+          claude_args: >-
+            --model claude-opus-5-5
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ env.PR }}/reviews:*),Bash(gh api repos/${{ github.repository }}/issues/${{ env.PR }}/comments:*),Bash(gh api -X PATCH repos/${{ github.repository }}/issues/comments/*),Bash(gh api --method PATCH repos/${{ github.repository }}/issues/comments/*),Bash(python3 .claude/scripts/review_pipeline.py:*),Edit(./.review-context/**),Agent"
+            --disallowedTools "MultiEdit,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
+
+      # Fails the required check when Claude did not post, left "reviewing" behind, or tampered with files.
       - name: Check review
         id: review
         if: steps.scope.outputs.skip == 'false'
         run: |
           set -euo pipefail
+          dirty=$(git status --porcelain --untracked-files=no -- \
+            ':!.claude' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.mcp.json' ':!.claude.json' ':!.gitmodules' ':!.ripgreprc' ':!.husky')
+          if [ -n "$dirty" ]; then
+            echo "::error::Review step modified tracked repository files."
+            printf '%s\n' "$dirty"
+            exit 1
+          fi
+          while IFS= read -r p; do
+            [ -n "$p" ] || continue
+            if ! git diff --quiet "origin/$BASE_REF" -- "$p"; then
+              echo "::error::Review step modified sensitive path $p beyond base restoration."
+              exit 1
+            fi
+          done < <(git diff --name-only HEAD -- .claude CLAUDE.md CLAUDE.local.md .mcp.json .claude.json .gitmodules .ripgreprc .husky)
+          summary_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
+          if [ -z "$summary_id" ]; then
+            echo "::error::Claude did not post a summary comment for $HEAD_SHA"; exit 1
+          fi
+          summary_body=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$summary_id" --jq .body)
+          if grep -qF "${HEAD_SHA:0:7}\`까지의 변경을 리뷰하는 중" <<<"$summary_body"; then
+            echo "::error::Claude did not replace the in-progress summary comment for $HEAD_SHA"; exit 1
+          fi
           review=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" --paginate \
             --jq '.[] | select(.user.login == "claude[bot]" and .commit_id == env.HEAD_SHA and ((.body // "") | startswith(env.REVIEW_MARKER))) | .id' | tail -n 1)
           if [ -z "$review" ]; then
