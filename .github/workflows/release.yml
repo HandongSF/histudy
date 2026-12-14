@@ -78,8 +78,15 @@ jobs:
           set -euo pipefail
           # Empty when the Environment variable is missing; that build would break Google login.
           : "${VITE_CLIENT_ID:?set VITE_CLIENT_ID in the Environment variables}"
+          # Footer version: the validated vX.Y.Z tag on prod, or e.g. v26.12.0-3-gabc1234 on dev.
+          if [ "$RELEASE" = dev ]; then
+            app_version=$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude 'v*[!0-9.]*' --exclude 'v*.*.*.*' --always)
+          else
+            app_version="$VERSION"
+          fi
           docker build --target builder \
-            --build-arg VITE_BACK_FILE_BASE_URL --build-arg VITE_CLIENT_ID -t histudy-builder .
+            --build-arg VITE_BACK_FILE_BASE_URL --build-arg VITE_CLIENT_ID \
+            --build-arg "VITE_APP_VERSION=$app_version" -t histudy-builder .
           id=$(docker create histudy-builder)
           mkdir -p out && docker cp "$id:/project/build/libs/." out/ && docker rm "$id"
           jars=(out/*.jar)
