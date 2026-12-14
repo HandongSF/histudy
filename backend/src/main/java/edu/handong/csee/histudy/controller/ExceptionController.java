@@ -8,6 +8,7 @@ import edu.handong.csee.histudy.exception.CourseInUseException;
 import edu.handong.csee.histudy.exception.CourseNotFoundException;
 import edu.handong.csee.histudy.exception.DuplicateAcademicTermException;
 import edu.handong.csee.histudy.exception.ForbiddenException;
+import edu.handong.csee.histudy.exception.InvalidCredentialException;
 import edu.handong.csee.histudy.exception.MissingEmailException;
 import edu.handong.csee.histudy.exception.MissingParameterException;
 import edu.handong.csee.histudy.exception.MissingSubException;
@@ -90,7 +91,11 @@ public class ExceptionController {
     return createErrorResponse(HttpStatus.PAYLOAD_TOO_LARGE, "업로드 가능한 파일 용량을 초과했습니다.", request);
   }
 
-  @ExceptionHandler({JwtException.class, MissingTokenException.class})
+  @ExceptionHandler({
+    JwtException.class,
+    MissingTokenException.class,
+    InvalidCredentialException.class
+  })
   public ResponseEntity<ExceptionResponse> handleUnauthorized(Exception e, WebRequest request) {
     String requestId = resolveRequestId(request);
     log.warn(

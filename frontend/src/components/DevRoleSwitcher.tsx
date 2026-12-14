@@ -48,7 +48,8 @@ export function DevRoleSwitcher() {
       if (role === 'NONUSER') {
          logout();
       } else {
-         userLogin(ROLE_MAPPER[role].sub)
+         // Works only when the backend enables custom.google.dev-login.
+         userLogin(`dev:${ROLE_MAPPER[role].sub}`)
             .then((response) => {
                if (response.isRegistered === true) {
                   login(response.tokens.accessToken, response.tokens.refreshToken, response.role);

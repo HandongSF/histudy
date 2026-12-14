@@ -91,18 +91,19 @@ paths:
   /api/auth/login:
     parameters:
       - $ref: '#/components/parameters/RequestId'
-    get:
+    post:
       security: [ ]
       tags:
         - 인증 API
       summary: 로그인
+      description: Google ID 토큰을 검증한 뒤 가입된 사용자면 토큰을 발급합니다. 가입되지 않았으면 404와 isRegistered=false를 반환합니다.
       operationId: login
-      parameters:
-        - name: sub
-          in: query
-          required: false
-          schema:
-            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginForm'
+        required: true
       responses:
         '200':
           headers:
@@ -1300,21 +1301,24 @@ components:
           description: User student ID
           example: '211234567'
       description: List of friend added to apply form
+    LoginForm:
+      type: object
+      properties:
+        credential:
+          type: string
+          description: Google ID Token
+          example: <google-id-token>
     UserForm:
       type: object
       properties:
-        sub:
+        credential:
           type: string
-          description: User ID
-          example: '1234567890'
+          description: Google ID Token. The user ID and email are taken from this token.
+          example: <google-id-token>
         name:
           type: string
           description: User Name
           example: John Doe
-        email:
-          type: string
-          description: User Email
-          example: jd@example.com
         sid:
           type: string
           description: User Student ID

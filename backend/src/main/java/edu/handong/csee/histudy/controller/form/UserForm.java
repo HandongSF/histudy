@@ -10,11 +10,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserForm {
 
-  private String sub;
+  private String credential; // Google ID token
 
   private String name;
-
-  private String email;
 
   private String sid; // Student ID
 }

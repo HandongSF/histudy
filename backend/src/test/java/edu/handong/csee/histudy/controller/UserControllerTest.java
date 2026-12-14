@@ -13,6 +13,8 @@ import edu.handong.csee.histudy.dto.UserDto;
 import edu.handong.csee.histudy.interceptor.AuthenticationInterceptor;
 import edu.handong.csee.histudy.jwt.JwtPair;
 import edu.handong.csee.histudy.service.DiscordService;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier;
+import edu.handong.csee.histudy.service.GoogleCredentialVerifier.GoogleIdentity;
 import edu.handong.csee.histudy.service.JwtService;
 import edu.handong.csee.histudy.service.UserService;
 import edu.handong.csee.histudy.service.command.SignUpCommand;
@@ -45,21 +47,26 @@ class UserControllerTest {
 
   @MockitoBean private DiscordService discordService;
 
+  @MockitoBean private GoogleCredentialVerifier googleCredentialVerifier;
+
   @BeforeEach
   void setUp() throws Exception {
     when(authenticationInterceptor.preHandle(any(), any(), any())).thenReturn(true);
 
     mockMvc =
-        MockMvcBuilders.standaloneSetup(new UserController(userService, jwtService))
+        MockMvcBuilders.standaloneSetup(
+                new UserController(userService, jwtService, googleCredentialVerifier))
             .setControllerAdvice(new ExceptionController(discordService))
             .addInterceptors(authenticationInterceptor)
             .build();
   }
 
   @Test
-  void 사용자가_회원가입하면_요청값을_서비스명령으로_전달하고_토큰을_발급한다() throws Exception {
+  void 사용자가_회원가입하면_검증된_토큰의_식별정보로_가입하고_토큰을_발급한다() throws Exception {
     // Given
-    UserForm userForm = new UserForm("google-sub-123", "Test User", "user@test.com", "22500101");
+    UserForm userForm = new UserForm("google-id-token", "Test User", "22500101");
+    when(googleCredentialVerifier.verify("google-id-token"))
+        .thenReturn(new GoogleIdentity("google-sub-123", "user@test.com", "handong.ac.kr", true));
     JwtPair tokens = new JwtPair(List.of("access-token", "refresh-token"));
 
     when(jwtService.issueToken("user@test.com", "Test User", Role.USER)).thenReturn(tokens);
@@ -80,6 +87,25 @@ class UserControllerTest {
     verify(userService)
         .signUp(new SignUpCommand("google-sub-123", "Test User", "user@test.com", "22500101"));
     verify(jwtService).issueToken("user@test.com", "Test User", Role.USER);
+  }
+
+  @Test
+  void 학교_계정이_아니면_회원가입시_403() throws Exception {
+    // Given
+    UserForm userForm = new UserForm("google-id-token", "Test User", "22500101");
+    when(googleCredentialVerifier.verify("google-id-token"))
+        .thenReturn(new GoogleIdentity("google-sub-123", "user@gmail.com", null, true));
+
+    // When
+    mockMvc
+        .perform(
+            post("/api/users")
+                .contentType(MediaType.APPLICATION_JSON_VALUE)
+                .content(objectMapper.writeValueAsString(userForm)))
+        .andExpect(status().isForbidden());
+
+    // Then
+    verify(userService, never()).signUp(any());
   }
 
   @Test
