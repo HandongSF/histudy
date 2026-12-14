@@ -61,6 +61,7 @@ vX.Y.Z 태그 →         release.yml → Release "vX.Y.Z" 생성(최신 릴리�
 git clone https://github.com/HandongSF/histudy.git ~/histudy-deploy
 cd ~/histudy-deploy/deploy
 vi deploy.env          # 아래 표 참고
+chmod 600 deploy.env   # 웹훅 URL 등 비밀 값 보호
 ./deploy.sh --check
 ```
 
@@ -77,6 +78,7 @@ vi deploy.env          # 아래 표 참고
 | `LIVE_JAR` | (systemd에서 필수) | 서비스 `ExecStart`가 실행하는 jar 경로 |
 | `HEALTH_URL` | `http://localhost:${HOST_PORT:-8080}/` | 재시작 후 확인할 주소 |
 | `SERVICE`, `PROFILE`, `COMPOSE_FILE` | `histudy`, `CHANNEL`과 같음, `./compose.dev.yml` | 서비스 이름, 확인할 Spring 프로필, compose 파일. compose 파일을 다른 곳에 두어도 그 안의 상대 경로(`./live`)는 배포 폴더 기준으로 풀립니다 |
+| `DISCORD_WEBHOOK_URL` | (비어 있음) | Discord 웹훅 URL(선택). 설정된 서버에서만 배포 완료·롤백·실패 결과를 임베드 알림으로 전송. `--check`에서만 `https://` 형식 오류를 거부하며, 실제 배포·롤백 시에는 URL 오류나 전송 실패가 나도 중단하지 않음(앱 예외 알림용 `WEBHOOK_DISCORD`와 별개) |
 
 `deploy.env`의 값은 `docker compose`에도 그대로 전달되므로, 개발 서버의 `ACTIVE_PROFILE`, `HOST_PORT`, `CONFIG_PATH`, `ROOT_LOG_LEVEL` 등도 여기에 적습니다.
 
