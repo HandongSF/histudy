@@ -91,10 +91,12 @@ class UserControllerTest {
 
   @Test
   void 학교_계정이_아니면_회원가입시_403() throws Exception {
+    // Given
     UserForm userForm = new UserForm("google-id-token", "Test User", "22500101");
     when(googleCredentialVerifier.verify("google-id-token"))
         .thenReturn(new GoogleIdentity("google-sub-123", "user@gmail.com", null, true));
 
+    // When
     mockMvc
         .perform(
             post("/api/users")
@@ -102,6 +104,7 @@ class UserControllerTest {
                 .content(objectMapper.writeValueAsString(userForm)))
         .andExpect(status().isForbidden());
 
+    // Then
     verify(userService, never()).signUp(any());
   }
 

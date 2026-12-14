@@ -75,6 +75,7 @@ class AuthControllerTest {
 
   @Test
   void 검증된_토큰의_sub로_사용자를_찾는다() throws Exception {
+    // Given
     User user = mock(User.class);
     when(user.getEmail()).thenReturn("user@test.com");
     when(user.getName()).thenReturn("Test User");
@@ -85,28 +86,38 @@ class AuthControllerTest {
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class)))
         .thenReturn(new JwtPair(List.of("access-token", "refresh-token")));
 
+    // When
     mockMvc.perform(loginRequest()).andExpect(status().isOk());
 
+    // Then
     verify(googleCredentialVerifier).verify("google-id-token");
     verify(userService).getUser(Optional.of("google-sub"));
   }
 
   @Test
   void 유효하지않은_토큰으로_로그인시_401() throws Exception {
+    // Given
     doThrow(new InvalidCredentialException()).when(googleCredentialVerifier).verify(anyString());
 
+    // When
     mockMvc.perform(loginRequest()).andExpect(status().isUnauthorized());
 
+    // Then
     verify(userService, never()).getUser(any());
     verify(jwtService, never()).issueToken(anyString(), anyString(), any(Role.class));
   }
 
   @Test
   void sub_파라미터로는_로그인할_수_없다() throws Exception {
+    // Given
+    String sub = "google-sub";
+
+    // When
     mockMvc
-        .perform(get("/api/auth/login").param("sub", "google-sub"))
+        .perform(get("/api/auth/login").param("sub", sub))
         .andExpect(status().is4xxClientError());
 
+    // Then
     verify(userService, never()).getUser(any());
   }
 
