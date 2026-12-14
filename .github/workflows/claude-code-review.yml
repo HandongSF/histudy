@@ -97,7 +97,10 @@ jobs:
             echo "Already reviewed $HEAD_SHA."
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ -n "$prev" ] && git merge-base --is-ancestor "$prev" HEAD 2>/dev/null; then
+          # A merge commit since $prev (e.g. main merged in) would pull base-branch changes into a
+          # two-dot range, so review the whole PR instead.
+          if [ -n "$prev" ] && git merge-base --is-ancestor "$prev" HEAD 2>/dev/null \
+            && [ -z "$(git rev-list --merges "$prev..$HEAD_SHA")" ]; then
             range="$prev..$HEAD_SHA"
           else
             range="origin/$BASE_REF...$HEAD_SHA"
@@ -149,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           dirty=$(git status --porcelain --untracked-files=no -- \
-            ':!.claude' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.mcp.json' ':!.claude.json' ':!.gitmodules' ':!.ripgreprc' ':!.husky')
+            ':!.claude' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!AGENTS.md' ':!.mcp.json' ':!.claude.json' ':!.gitmodules' ':!.ripgreprc' ':!.husky')
           if [ -n "$dirty" ]; then
             echo "::error::Step 1 modified tracked repository files."
             printf '%s\n' "$dirty"
@@ -161,13 +164,17 @@ jobs:
               echo "::error::Step 1 modified sensitive path $p beyond base restoration."
               exit 1
             fi
-          done < <(git diff --name-only HEAD -- .claude CLAUDE.md CLAUDE.local.md .mcp.json .claude.json .gitmodules .ripgreprc .husky)
+          done < <(git diff --name-only HEAD -- .claude CLAUDE.md CLAUDE.local.md AGENTS.md .mcp.json .claude.json .gitmodules .ripgreprc .husky)
           script="$RUNNER_TEMP/review_pipeline.py"
           if ! git cat-file -e "origin/$BASE_REF:.claude/scripts/review_pipeline.py" 2>/dev/null; then
             echo "::error::Missing .claude/scripts/review_pipeline.py on origin/$BASE_REF."
             exit 1
           fi
           git show "origin/$BASE_REF:.claude/scripts/review_pipeline.py" > "$script"
+          if [ ! -f .review-context/candidates.json ]; then
+            echo "::error::Step 1 ended without writing .review-context/candidates.json; rerun the claude-review job."
+            exit 1
+          fi
           out=$(python3 "$script" validate-candidates \
             --input .review-context/candidates.json \
             --max-candidates 10 \
@@ -205,7 +212,7 @@ jobs:
         run: |
           set -euo pipefail
           dirty=$(git status --porcelain --untracked-files=no -- \
-            ':!.claude' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!.mcp.json' ':!.claude.json' ':!.gitmodules' ':!.ripgreprc' ':!.husky')
+            ':!.claude' ':!CLAUDE.md' ':!CLAUDE.local.md' ':!AGENTS.md' ':!.mcp.json' ':!.claude.json' ':!.gitmodules' ':!.ripgreprc' ':!.husky')
           if [ -n "$dirty" ]; then
             echo "::error::Review step modified tracked repository files."
             printf '%s\n' "$dirty"
@@ -217,7 +224,7 @@ jobs:
               echo "::error::Review step modified sensitive path $p beyond base restoration."
               exit 1
             fi
-          done < <(git diff --name-only HEAD -- .claude CLAUDE.md CLAUDE.local.md .mcp.json .claude.json .gitmodules .ripgreprc .husky)
+          done < <(git diff --name-only HEAD -- .claude CLAUDE.md CLAUDE.local.md AGENTS.md .mcp.json .claude.json .gitmodules .ripgreprc .husky)
           summary_id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '.[] | select(.user.login == "claude[bot]" and ((.body // "") | startswith(env.SUMMARY_MARKER))) | .id' | tail -n 1)
           if [ -z "$summary_id" ]; then
