@@ -70,7 +70,8 @@ public class AdminController {
   @PostMapping("/team-match")
   public ResponseEntity<Void> matchTeam(@RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.ADMIN)) {
-      matchingApplicationService.match(auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      matchingApplicationService.match(
+          auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
       return ResponseEntity.status(HttpStatus.CREATED).build();
     }
     throw new ForbiddenException();
@@ -95,7 +96,8 @@ public class AdminController {
   @DeleteMapping("/form")
   public void deleteForm(@RequestParam String sid, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.ADMIN)) {
-      userService.deleteUserForm(sid, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      userService.deleteUserForm(
+          sid, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
       return;
     }
     throw new ForbiddenException();
@@ -130,7 +132,10 @@ public class AdminController {
   public ResponseEntity<Void> createAcademicTerm(
       @RequestBody AcademicTermForm form, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.ADMIN)) {
-      academicTermService.createAcademicTerm(form.getYear(), form.getSemester(), auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      academicTermService.createAcademicTerm(
+          form.getYear(),
+          form.getSemester(),
+          auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
       return ResponseEntity.status(HttpStatus.CREATED).build();
     }
     throw new ForbiddenException();
@@ -161,7 +166,8 @@ public class AdminController {
   public ResponseEntity<Void> setCurrentTerm(
       @PathVariable Long id, @RequestAttribute Claims claims) {
     if (Role.isAuthorized(claims, Role.ADMIN)) {
-      academicTermService.setCurrentTerm(id, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
+      academicTermService.setCurrentTerm(
+          id, auditContextResolver.resolve(claims.getSubject(), Role.ADMIN));
       return ResponseEntity.ok().build();
     }
     throw new ForbiddenException();

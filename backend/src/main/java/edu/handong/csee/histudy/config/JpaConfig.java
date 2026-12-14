@@ -7,5 +7,4 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 @Configuration
 @EnableJpaAuditing
 @EntityScan(basePackages = "edu.handong.csee.histudy.domain")
-public class JpaConfig {
-}
+public class JpaConfig {}

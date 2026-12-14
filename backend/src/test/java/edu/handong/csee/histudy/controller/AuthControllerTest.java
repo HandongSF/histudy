@@ -47,7 +47,7 @@ class AuthControllerTest {
 
     JwtPair tokens = new JwtPair(List.of("access-token", "refresh-token"));
 
-    when(userService.getUser(any(Optional.class))).thenReturn(user);
+    when(userService.getUser(any())).thenReturn(user);
     when(userService.getUserInfo(anyString())).thenReturn(Optional.empty());
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
@@ -69,7 +69,7 @@ class AuthControllerTest {
 
     JwtPair tokens = new JwtPair(List.of("access-token", "refresh-token"));
 
-    when(userService.getUser(any(Optional.class))).thenReturn(user);
+    when(userService.getUser(any())).thenReturn(user);
     when(userService.getUserInfo(anyString())).thenReturn(Optional.empty());
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
@@ -127,7 +127,7 @@ class AuthControllerTest {
 
     JwtPair tokens = new JwtPair(List.of("access-token", "refresh-token"));
 
-    when(userService.getUser(any(Optional.class))).thenReturn(user);
+    when(userService.getUser(any())).thenReturn(user);
     when(userService.getUserInfo(anyString())).thenReturn(Optional.of(applicant));
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
@@ -147,7 +147,7 @@ class AuthControllerTest {
 
     JwtPair tokens = new JwtPair(List.of("access-token", "refresh-token"));
 
-    when(userService.getUser(any(Optional.class))).thenReturn(admin);
+    when(userService.getUser(any())).thenReturn(admin);
     when(jwtService.issueToken(anyString(), anyString(), any(Role.class))).thenReturn(tokens);
 
     mockMvc

@@ -20,8 +20,7 @@ public interface JpaCourseRepository extends JpaRepository<Course, Long> {
 
   long countByAcademicTerm(AcademicTerm academicTerm);
 
-  @Query(
-      "select exists (select 1 from PreferredCourse pc where pc.course.courseId = :courseId)")
+  @Query("select exists (select 1 from PreferredCourse pc where pc.course.courseId = :courseId)")
   boolean existsPreferredCourseReferences(@Param("courseId") Long courseId);
 
   @Query("select exists (select 1 from GroupCourse gc where gc.course.courseId = :courseId)")

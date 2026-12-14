@@ -9,12 +9,12 @@ import lombok.*;
 @AllArgsConstructor
 public class CourseIdNameDto {
 
-    private long id;
+  private long id;
 
-    private String name;
+  private String name;
 
-    public CourseIdNameDto(Course course) {
-        this.id = course.getCourseId();
-        this.name = course.getName();
-    }
+  public CourseIdNameDto(Course course) {
+    this.id = course.getCourseId();
+    this.name = course.getName();
+  }
 }

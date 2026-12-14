@@ -41,7 +41,8 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(AdminController.class)
 class AdminControllerTest {
   private final edu.handong.csee.histudy.observability.audit.AuditContext auditContext =
-      new edu.handong.csee.histudy.observability.audit.AuditContext("request-admin", 42L, edu.handong.csee.histudy.domain.Role.ADMIN);
+      new edu.handong.csee.histudy.observability.audit.AuditContext(
+          "request-admin", 42L, edu.handong.csee.histudy.domain.Role.ADMIN);
 
   private MockMvc mockMvc;
 
@@ -74,7 +75,8 @@ class AdminControllerTest {
                     teamService,
                     userService,
                     academicTermService,
-                    matchingApplicationService, auditContextResolver))
+                    matchingApplicationService,
+                    auditContextResolver))
             .setControllerAdvice(new ExceptionController(discordService))
             .addInterceptors(authenticationInterceptor)
             .build();
@@ -178,7 +180,8 @@ class AdminControllerTest {
     // given
     Claims claims = userClaims("user@test.com");
     // when then
-    mockMvc.perform(delete("/api/admin/form").requestAttr("claims", claims).param("sid", "22500101"))
+    mockMvc
+        .perform(delete("/api/admin/form").requestAttr("claims", claims).param("sid", "22500101"))
         .andExpect(status().isForbidden());
     verifyNoInteractions(userService, auditContextResolver);
   }
@@ -206,8 +209,12 @@ class AdminControllerTest {
     // given
     Claims claims = userClaims("user@test.com");
     // when
-    var result = mockMvc.perform(post("/api/admin/edit-user").requestAttr("claims", claims)
-        .contentType(MediaType.APPLICATION_JSON).content("{\"id\":1}"));
+    var result =
+        mockMvc.perform(
+            post("/api/admin/edit-user")
+                .requestAttr("claims", claims)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":1}"));
     // then
     result.andExpect(status().isForbidden());
     verifyNoInteractions(userService, auditContextResolver);
@@ -317,13 +324,11 @@ class AdminControllerTest {
     // Given
     Claims claims = adminClaims("admin@test.com");
     String expectedContent =
-        "\uFEFFtitle,code,prof\r\n"
-            + "\"Software Engineering\",ITP40002,남재창\r\n";
+        "\uFEFFtitle,code,prof\r\n" + "\"Software Engineering\",ITP40002,남재창\r\n";
 
     // When
     mockMvc
-        .perform(
-            get("/api/admin/academicTerm/course-template").requestAttr("claims", claims))
+        .perform(get("/api/admin/academicTerm/course-template").requestAttr("claims", claims))
 
         // Then
         .andExpect(status().isOk())
@@ -331,8 +336,7 @@ class AdminControllerTest {
         .andExpect(
             header()
                 .string(
-                    "Content-Disposition",
-                    "attachment; filename=\"course-upload-template.csv\""))
+                    "Content-Disposition", "attachment; filename=\"course-upload-template.csv\""))
         .andExpect(content().bytes(expectedContent.getBytes(StandardCharsets.UTF_8)));
   }
 
@@ -343,8 +347,7 @@ class AdminControllerTest {
 
     // When
     mockMvc
-        .perform(
-            get("/api/admin/academicTerm/course-template").requestAttr("claims", claims))
+        .perform(get("/api/admin/academicTerm/course-template").requestAttr("claims", claims))
 
         // Then
         .andExpect(status().isForbidden());

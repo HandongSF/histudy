@@ -15,11 +15,11 @@ public class AuditContextResolver {
   private final UserRepository userRepository;
 
   public AuditContext resolve(String subject, Role role) {
-    Long actorId = StringUtils.hasText(subject)
-        ? userRepository.findUserByEmail(subject).map(User::getUserId).orElse(null)
-        : null;
+    Long actorId =
+        StringUtils.hasText(subject)
+            ? userRepository.findUserByEmail(subject).map(User::getUserId).orElse(null)
+            : null;
     String requestId = MDC.get("request_id");
-    return new AuditContext(
-        StringUtils.hasText(requestId) ? requestId : "unknown", actorId, role);
+    return new AuditContext(StringUtils.hasText(requestId) ? requestId : "unknown", actorId, role);
   }
 }

@@ -256,7 +256,6 @@ function HIStateChildWithoutState() {
 
 // ===== 메인 컴포넌트 =====
 export default function HistateTest() {
-   const [localTrigger, setLocalTrigger] = useState(0);
    console.log('[Render] HistateTest (Main)');
 
    return (

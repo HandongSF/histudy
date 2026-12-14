@@ -8,8 +8,8 @@ import edu.handong.csee.histudy.dto.AcademicTermDto;
 import edu.handong.csee.histudy.exception.AcademicTermNotFoundException;
 import edu.handong.csee.histudy.exception.DuplicateAcademicTermException;
 import edu.handong.csee.histudy.exception.MissingParameterException;
-import edu.handong.csee.histudy.repository.AcademicTermRepository;
 import edu.handong.csee.histudy.observability.audit.*;
+import edu.handong.csee.histudy.repository.AcademicTermRepository;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AcademicTermService {
 
-  private static final String MESSAGE_MISSING_ACADEMIC_TERM =
-      "연도와 학기는 필수 입력값입니다.";
+  private static final String MESSAGE_MISSING_ACADEMIC_TERM = "연도와 학기는 필수 입력값입니다.";
 
   private final AcademicTermRepository academicTermRepository;
   private final ApplicationEventPublisher publisher;
@@ -42,11 +41,7 @@ public class AcademicTermService {
             });
 
     AcademicTerm academicTerm =
-        AcademicTerm.builder()
-            .academicYear(year)
-            .semester(semester)
-            .isCurrent(false)
-            .build();
+        AcademicTerm.builder().academicYear(year).semester(semester).isCurrent(false).build();
 
     AcademicTerm saved = academicTermRepository.save(academicTerm);
     publisher.publishEvent(new AcademicTermCreatedEvent(context, saved.getAcademicTermId()));

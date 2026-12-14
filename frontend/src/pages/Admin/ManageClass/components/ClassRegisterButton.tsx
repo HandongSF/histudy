@@ -4,7 +4,7 @@ import { formatApiErrorMessage } from '@/utils/apiError';
 import { useRef } from 'react';
 import { toast } from 'sonner';
 
-type Refetch = (options?: { throwOnError?: boolean }) => Promise<unknown> | unknown;
+type Refetch = (options?: { throwOnError?: boolean }) => unknown;
 
 export default function ClassRegisterButton({ refetch }: { refetch: Refetch }) {
    const fileRef = useRef<HTMLInputElement>(null);

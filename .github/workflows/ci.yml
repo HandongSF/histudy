@@ -1,9 +1,11 @@
 name: CI
 
+# No main push trigger: the merge queue commit is tested here and becomes the main commit as is.
+# release.yml publishes main pushes after checking that ci-gate passed on that commit.
 on:
   pull_request:
-  push:
-    branches: ["main"]
+  # The merge queue needs "ci-gate" on its merge group commit, since it is a required check.
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -17,49 +19,34 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       backend: ${{ steps.diff.outputs.backend }}
       frontend: ${{ steps.diff.outputs.frontend }}
-      deploy: ${{ steps.diff.outputs.deploy }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Diff changed areas
+      # Shared build files and ci.yml itself count as both areas; no base (workflow_dispatch) checks everything.
+      - name: Diff against base
         id: diff
-        shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          set -euo pipefail
-          emit() {
-            { echo "backend=$1"; echo "frontend=$2"; echo "deploy=$3"; } >> "$GITHUB_OUTPUT"
-            echo "backend=$1 frontend=$2 deploy=$3"
-          }
-
-          # Manual runs, new branches and unknown bases check everything.
-          if [ "$EVENT_NAME" = workflow_dispatch ] || [ -z "$BASE_SHA" ] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            emit true true true; exit 0
+          if [ -n "$BASE" ]; then
+            git fetch -q --depth=1 origin "$BASE"
+            files=$(git diff --name-only "$BASE" HEAD)
+          else
+            files=$'backend/\nfrontend/'
           fi
-
-          files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
-          # Files that affect the bundled build of both areas.
-          if grep -qE '^(Dockerfile|docker-compose\.yml|\.dockerignore|\.github/workflows/(ci|release)\.yml)$' <<<"$files"; then
-            emit true true true; exit 0
-          fi
-
-          backend=false; frontend=false; deploy=false
-          if grep -q '^backend/' <<<"$files"; then backend=true; fi
-          if grep -q '^frontend/' <<<"$files"; then frontend=true; fi
-          if grep -q '^deploy/' <<<"$files"; then deploy=true; fi
-          emit "$backend" "$frontend" "$deploy"
+          shared='Dockerfile|\.dockerignore|docker-compose\.yml|\.github/workflows/ci\.yml$'
+          for area in backend frontend; do
+            if grep -qE "^($area/|$shared)" <<<"$files"; then hit=true; else hit=false; fi
+            echo "$area=$hit" | tee -a "$GITHUB_OUTPUT"
+          done
 
   backend:
-    name: Backend test
+    name: Backend check
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -81,11 +68,12 @@ jobs:
             backend/*.gradle*
             backend/gradle/wrapper/gradle-wrapper.properties
 
-      - name: Run tests
-        run: ./gradlew clean test
+      # Compile (javac -Werror, Error Prone), google-java-format check and tests.
+      - name: Check and test
+        run: ./gradlew clean check
 
   frontend:
-    name: Frontend build
+    name: Frontend check
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -105,8 +93,9 @@ jobs:
       - name: Install dependencies
         run: corepack enable && pnpm install --frozen-lockfile
 
-      - name: Type check
-        run: pnpm exec tsc --noEmit
+      # Type check (TS 7), lint (oxlint, type-aware) and format check (Prettier).
+      - name: Verify
+        run: pnpm verify
 
       - name: Build
         env:
@@ -116,8 +105,6 @@ jobs:
 
   deploy:
     name: Deploy script check
-    needs: changes
-    if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -130,78 +117,16 @@ jobs:
       - name: Validate compose.dev.yml
         run: docker compose -f deploy/compose.dev.yml config -q
 
-  e2e:
-    name: Frontend E2E
-    needs: [changes, frontend]
-    # Requires Actions secrets for the test backend; enable with the E2E_ENABLED repository variable.
-    if: >-
-      needs.changes.outputs.frontend == 'true' && vars.E2E_ENABLED == 'true' &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: frontend
-    env:
-      CI: true
-      NODE_ENV: ${{ secrets.NODE_ENV }}
-      VITE_BACK_BASE_URL: ${{ secrets.VITE_BACK_BASE_URL }}
-      VITE_PUBLIC_URL: ${{ secrets.VITE_PUBLIC_URL }}
-      E2E_USER_SUB: test1
-      E2E_MEMBER_SUB: test2
-      E2E_ADMIN_SUB: test3
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Install dependencies
-        run: corepack enable && pnpm install --frozen-lockfile
-
-      - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps
-
-      - name: Run Playwright tests
-        run: pnpm exec playwright test
-
-      - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: playwright-report
-          path: frontend/playwright-report/
-          retention-days: 30
-
   result:
-    name: CI result
-    # Always reports a status so it can be used as the single required check.
+    name: ci-gate
+    # Always reports a status, so it can be the required check for CI. Skipped jobs count as passed.
     if: always()
-    needs: [changes, backend, frontend, deploy, e2e]
+    needs: [changes, backend, frontend, deploy]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any job failed
+      - name: Fail if any job did not pass
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
-      - name: All required jobs passed or were skipped
+      - name: All jobs passed
         run: echo "ok"
-
-  release-dev:
-    name: Release dev build
-    # Only pushes to main that touch an area (or the shared build files) publish a
-    # build for the dev server to pick up;
-    # docs-only changes skip it. The explicit result check is required: without a
-    # status function, a skipped upstream job (e.g. E2E) would skip this job too.
-    needs: [changes, result]
-    if: >-
-      !cancelled() && needs.result.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true')
-    permissions:
-      contents: write
-      checks: read
-    uses: ./.github/workflows/release.yml

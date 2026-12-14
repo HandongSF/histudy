@@ -120,5 +120,4 @@ public class TeamService {
             .toList();
     return new TeamRankDto(teams);
   }
-
 }

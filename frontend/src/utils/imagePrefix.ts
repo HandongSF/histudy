@@ -1,7 +1,7 @@
 import { BACKEND_BASE_URL } from '@/const/endpoints';
 
 export function addImagePrefix(imageUrl: string) {
-   if (!!!import.meta.env.VITE_PUBLIC_URL) {
+   if (!import.meta.env.VITE_PUBLIC_URL) {
       return imageUrl;
    }
 

@@ -8,9 +8,9 @@ import edu.handong.csee.histudy.exception.CourseNotFoundException;
 import edu.handong.csee.histudy.exception.NoCurrentTermFoundException;
 import edu.handong.csee.histudy.exception.StudyGroupNotFoundException;
 import edu.handong.csee.histudy.exception.UserNotFoundException;
+import edu.handong.csee.histudy.observability.audit.*;
 import edu.handong.csee.histudy.repository.*;
 import edu.handong.csee.histudy.util.CourseCSV;
-import edu.handong.csee.histudy.observability.audit.*;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -38,14 +38,17 @@ public class CourseService {
         academicTermRepository.findCurrentSemester().orElseThrow(NoCurrentTermFoundException::new);
     List<Course> courses = toCourses(courseData, currentTerm);
     if (courseRepository.hasReferences(currentTerm)) {
-      publisher.publishEvent(new CourseChangeRejectedEvent(context, currentTerm.getAcademicTermId(), null));
+      publisher.publishEvent(
+          new CourseChangeRejectedEvent(context, currentTerm.getAcademicTermId(), null));
       throw new CourseInUseException();
     }
 
     long previousCount = courseRepository.countByAcademicTerm(currentTerm);
     courseRepository.deleteAllByAcademicTerm(currentTerm);
     courseRepository.saveAll(courses);
-    publisher.publishEvent(new CoursesReplacedEvent(context, currentTerm.getAcademicTermId(), previousCount, courses.size(), true));
+    publisher.publishEvent(
+        new CoursesReplacedEvent(
+            context, currentTerm.getAcademicTermId(), previousCount, courses.size(), true));
   }
 
   private List<Course> toCourses(List<CourseCSV> courseData, AcademicTerm currentTerm) {
@@ -73,7 +76,6 @@ public class CourseService {
             .findByUserAndTerm(user, currentTerm)
             .orElseThrow(StudyGroupNotFoundException::new);
 
-    studyGroupRepository.findByUserAndTerm(user, currentTerm).orElseThrow();
     List<Course> courses = studyGroup.getCourses().stream().map(GroupCourse::getCourse).toList();
 
     return courses.stream().map(CourseDto.CourseInfo::new).toList();
@@ -84,8 +86,8 @@ public class CourseService {
     Objects.requireNonNull(context, "context must not be null");
     Course course = courseRepository.findById(dto.getId()).orElse(null);
     if (course != null) {
-      Long termId = course.getAcademicTerm() == null
-          ? null : course.getAcademicTerm().getAcademicTermId();
+      Long termId =
+          course.getAcademicTerm() == null ? null : course.getAcademicTerm().getAcademicTermId();
       courseRepository.deleteById(dto.getId());
       publisher.publishEvent(new CourseDeletedEvent(context, termId, dto.getId(), true, true));
       return 1;
@@ -97,17 +99,20 @@ public class CourseService {
   @Transactional
   public void deleteCurrentCourse(Long courseId, AuditContext context) {
     Objects.requireNonNull(context, "context must not be null");
-    Course course =
-        courseRepository.findById(courseId).orElseThrow(CourseNotFoundException::new);
+    Course course = courseRepository.findById(courseId).orElseThrow(CourseNotFoundException::new);
     if (course.getAcademicTerm() == null
         || !Boolean.TRUE.equals(course.getAcademicTerm().getIsCurrent())) {
       throw new CourseNotFoundException();
     }
     if (courseRepository.hasReferences(courseId)) {
-      publisher.publishEvent(new CourseChangeRejectedEvent(context, course.getAcademicTerm().getAcademicTermId(), courseId));
+      publisher.publishEvent(
+          new CourseChangeRejectedEvent(
+              context, course.getAcademicTerm().getAcademicTermId(), courseId));
       throw new CourseInUseException();
     }
     courseRepository.deleteById(courseId);
-    publisher.publishEvent(new CourseDeletedEvent(context, course.getAcademicTerm().getAcademicTermId(), courseId, true, false));
+    publisher.publishEvent(
+        new CourseDeletedEvent(
+            context, course.getAcademicTerm().getAcademicTermId(), courseId, true, false));
   }
 }

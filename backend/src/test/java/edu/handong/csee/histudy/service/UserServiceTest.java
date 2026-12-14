@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import edu.handong.csee.histudy.repository.StudyApplicantRepository;
 import edu.handong.csee.histudy.domain.AcademicTerm;
 import edu.handong.csee.histudy.domain.Course;
 import edu.handong.csee.histudy.domain.RequestStatus;
@@ -20,6 +19,9 @@ import edu.handong.csee.histudy.dto.ApplyFormDto;
 import edu.handong.csee.histudy.dto.UserDto;
 import edu.handong.csee.histudy.exception.NoCurrentTermFoundException;
 import edu.handong.csee.histudy.exception.UserAlreadyExistsException;
+import edu.handong.csee.histudy.observability.audit.AuditContext;
+import edu.handong.csee.histudy.observability.audit.StudyApplicationAuditEvent;
+import edu.handong.csee.histudy.repository.StudyApplicantRepository;
 import edu.handong.csee.histudy.service.command.LegacyStudyApplicationCommand;
 import edu.handong.csee.histudy.service.command.SignUpCommand;
 import edu.handong.csee.histudy.service.repository.fake.FakeAcademicTermRepository;
@@ -28,10 +30,8 @@ import edu.handong.csee.histudy.service.repository.fake.FakeStudyApplicationRepo
 import edu.handong.csee.histudy.service.repository.fake.FakeStudyGroupRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeStudyReportRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeUserRepository;
-import edu.handong.csee.histudy.observability.audit.AuditContext;
-import java.util.List;
 import java.util.ArrayList;
-import edu.handong.csee.histudy.observability.audit.StudyApplicationAuditEvent;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -157,7 +157,8 @@ class UserServiceTest {
             studyGroupRepository,
             academicTermRepository,
             studyApplicantRepository,
-            studyReportRepository, auditEvents::add);
+            studyReportRepository,
+            auditEvents::add);
   }
 
   @Test
@@ -228,16 +229,16 @@ class UserServiceTest {
     User partner = userRepository.save(partnerUser);
     Course course = courseRepository.saveAll(List.of(primaryCourse)).get(0);
     userService.apply(
-        new LegacyStudyApplicationCommand(
-            List.of("22230001"), List.of(course.getCourseId())),
-        "partner@histudy.com", context);
+        new LegacyStudyApplicationCommand(List.of("22230001"), List.of(course.getCourseId())),
+        "partner@histudy.com",
+        context);
 
     // When
     ApplyFormDto result =
         userService.apply(
-            new LegacyStudyApplicationCommand(
-                List.of("22230002"), List.of(course.getCourseId())),
-            "applicant@histudy.com", context);
+            new LegacyStudyApplicationCommand(List.of("22230002"), List.of(course.getCourseId())),
+            "applicant@histudy.com",
+            context);
 
     // Then
     StudyApplicant applicantForm =
@@ -266,15 +267,15 @@ class UserServiceTest {
     Course firstCourse = courseRepository.saveAll(List.of(primaryCourse, secondaryCourse)).get(0);
     Course secondCourse = courseRepository.findAll().get(1);
     userService.apply(
-        new LegacyStudyApplicationCommand(
-            List.of("22230002"), List.of(firstCourse.getCourseId())),
-        "applicant@histudy.com", context);
+        new LegacyStudyApplicationCommand(List.of("22230002"), List.of(firstCourse.getCourseId())),
+        "applicant@histudy.com",
+        context);
 
     // When
     userService.apply(
-        new LegacyStudyApplicationCommand(
-            List.of("22230003"), List.of(secondCourse.getCourseId())),
-        "applicant@histudy.com", context);
+        new LegacyStudyApplicationCommand(List.of("22230003"), List.of(secondCourse.getCourseId())),
+        "applicant@histudy.com",
+        context);
 
     // Then
     StudyApplicant applicantForm =
@@ -302,9 +303,9 @@ class UserServiceTest {
     assertThatThrownBy(
             () ->
                 userService.apply(
-                    new LegacyStudyApplicationCommand(
-                        List.of(), List.of(course.getCourseId())),
-                    "applicant@histudy.com", context))
+                    new LegacyStudyApplicationCommand(List.of(), List.of(course.getCourseId())),
+                    "applicant@histudy.com",
+                    context))
         .isInstanceOf(IllegalStateException.class);
   }
 
@@ -312,8 +313,7 @@ class UserServiceTest {
   void 현재_학기_없이_스터디를_신청하면_예외가_발생한다() {
     // Given
     userRepository.save(applicantUser);
-    LegacyStudyApplicationCommand command =
-        new LegacyStudyApplicationCommand(List.of(), List.of());
+    LegacyStudyApplicationCommand command = new LegacyStudyApplicationCommand(List.of(), List.of());
 
     // When Then
     assertThatThrownBy(() -> userService.apply(command, "applicant@histudy.com", context))
@@ -445,8 +445,7 @@ class UserServiceTest {
     StudyApplicant applicant =
         studyApplicantRepository.save(
             StudyApplicant.of(currentTerm, user, List.of(), List.of(course)));
-    StudyGroup group =
-        studyGroupRepository.save(StudyGroup.of(1, currentTerm, List.of(applicant)));
+    StudyGroup group = studyGroupRepository.save(StudyGroup.of(1, currentTerm, List.of(applicant)));
     studyReportRepository.save(
         StudyReport.builder()
             .title("1주차")
@@ -477,8 +476,7 @@ class UserServiceTest {
     StudyApplicant applicant =
         studyApplicantRepository.save(
             StudyApplicant.of(currentTerm, user, List.of(), List.of(course)));
-    StudyGroup group =
-        studyGroupRepository.save(StudyGroup.of(1, currentTerm, List.of(applicant)));
+    StudyGroup group = studyGroupRepository.save(StudyGroup.of(1, currentTerm, List.of(applicant)));
     UserDto.UserEdit form = UserDto.UserEdit.builder().id(user.getUserId()).team(null).build();
 
     // When
@@ -488,6 +486,7 @@ class UserServiceTest {
     assertThat(applicant.getStudyGroup()).isNull();
     assertThat(studyGroupRepository.findById(group.getStudyGroupId())).isEmpty();
   }
+
   @Test
   void 신청변경의_문맥이_null이면_업무처리전에_거절한다() {
     // given
@@ -508,30 +507,44 @@ class UserServiceTest {
     academicTermRepository.save(currentTerm);
     User user = userRepository.save(applicantUser);
     Course course = courseRepository.saveAll(List.of(primaryCourse)).get(0);
-    StudyApplicant saved = studyApplicantRepository.save(
-        StudyApplicant.of(currentTerm, user, List.of(), List.of(course)));
+    StudyApplicant saved =
+        studyApplicantRepository.save(
+            StudyApplicant.of(currentTerm, user, List.of(), List.of(course)));
     StudyApplicantRepository repository = mock(StudyApplicantRepository.class);
-    when(repository.save(any(StudyApplicant.class))).thenAnswer(invocation -> {
-      StudyApplicant original = invocation.getArgument(0);
-      assertThat(original).isNotSameAs(saved);
-      assertThat(original.getStudyApplicantId()).isNull();
-      return saved;
-    });
-    UserService service = new UserService(userRepository, courseRepository, studyGroupRepository,
-        academicTermRepository, repository, studyReportRepository, auditEvents::add);
+    when(repository.save(any(StudyApplicant.class)))
+        .thenAnswer(
+            invocation -> {
+              StudyApplicant original = invocation.getArgument(0);
+              assertThat(original).isNotSameAs(saved);
+              assertThat(original.getStudyApplicantId()).isNull();
+              return saved;
+            });
+    UserService service =
+        new UserService(
+            userRepository,
+            courseRepository,
+            studyGroupRepository,
+            academicTermRepository,
+            repository,
+            studyReportRepository,
+            auditEvents::add);
 
     // when
-    ApplyFormDto response = service.apply(
-        new LegacyStudyApplicationCommand(List.of(), List.of(course.getCourseId())),
-        user.getEmail(), context);
+    ApplyFormDto response =
+        service.apply(
+            new LegacyStudyApplicationCommand(List.of(), List.of(course.getCourseId())),
+            user.getEmail(),
+            context);
 
     // then
     assertThat(response.getCourses()).hasSize(1);
-    assertThat(auditEvents).singleElement().satisfies(value -> {
-      StudyApplicationAuditEvent event = (StudyApplicationAuditEvent) value;
-      assertThat(event.applicationId()).isEqualTo(saved.getStudyApplicantId());
-      assertThat(event.preferredCourseCount()).isEqualTo(1);
-    });
+    assertThat(auditEvents)
+        .singleElement()
+        .satisfies(
+            value -> {
+              StudyApplicationAuditEvent event = (StudyApplicationAuditEvent) value;
+              assertThat(event.applicationId()).isEqualTo(saved.getStudyApplicantId());
+              assertThat(event.preferredCourseCount()).isEqualTo(1);
+            });
   }
-
 }

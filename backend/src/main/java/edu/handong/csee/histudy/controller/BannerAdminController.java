@@ -30,7 +30,8 @@ public class BannerAdminController {
   private final BannerService bannerService;
 
   @GetMapping
-  public ResponseEntity<List<BannerDto.AdminBannerInfo>> getBanners(@RequestAttribute Claims claims) {
+  public ResponseEntity<List<BannerDto.AdminBannerInfo>> getBanners(
+      @RequestAttribute Claims claims) {
     requireAdmin(claims);
     return ResponseEntity.ok(bannerService.getAdminBanners());
   }
@@ -77,10 +78,7 @@ public class BannerAdminController {
 
   private BannerCommand toBannerCommand(BannerForm form) {
     return new BannerCommand(
-        form.getLabel(),
-        form.getRedirectUrl(),
-        form.getActive(),
-        toBannerImage(form.getImage()));
+        form.getLabel(), form.getRedirectUrl(), form.getActive(), toBannerImage(form.getImage()));
   }
 
   private BannerImage toBannerImage(MultipartFile image) {
@@ -92,8 +90,7 @@ public class BannerAdminController {
     }
 
     try {
-      return new BannerImage(
-          image.getOriginalFilename(), image.getContentType(), image.getBytes());
+      return new BannerImage(image.getOriginalFilename(), image.getContentType(), image.getBytes());
     } catch (IOException e) {
       throw new FileTransferException();
     }

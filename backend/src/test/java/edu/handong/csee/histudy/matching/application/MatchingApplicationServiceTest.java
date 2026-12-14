@@ -48,7 +48,9 @@ class MatchingApplicationServiceTest {
     studyGroupRepository = new FakeStudyGroupRepository();
     matchingApplicationService =
         new MatchingApplicationService(
-            academicTermRepository, studyApplicantRepository, studyGroupRepository,
+            academicTermRepository,
+            studyApplicantRepository,
+            studyGroupRepository,
             event -> events.add((MatchingExecutedEvent) event));
   }
 
@@ -87,17 +89,20 @@ class MatchingApplicationServiceTest {
     assertThat(groups).extracting(StudyGroup::getTag).containsExactly(1, 2);
     assertThat(groups).extracting(group -> group.getMembers().size()).containsExactly(2, 3);
     assertThat(leftoverApplicants).allMatch(applicant -> !applicant.hasStudyGroup());
-    assertThat(events).singleElement().satisfies(event -> {
-      assertThat(event.context()).isEqualTo(context);
-      assertThat(event.academicTermId()).isEqualTo(currentTerm.getAcademicTermId());
-      assertThat(event.applicantCount()).isEqualTo(7);
-      assertThat(event.assignedCount()).isEqualTo(5);
-      assertThat(event.remainingCount()).isEqualTo(2);
-      assertThat(event.createdGroupCount()).isEqualTo(2);
-      assertThat(event.result()).isEqualTo("success");
-      assertThat(event.reasonCode()).isNull();
-      assertThat(event.durationMs()).isNotNegative();
-    });
+    assertThat(events)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.context()).isEqualTo(context);
+              assertThat(event.academicTermId()).isEqualTo(currentTerm.getAcademicTermId());
+              assertThat(event.applicantCount()).isEqualTo(7);
+              assertThat(event.assignedCount()).isEqualTo(5);
+              assertThat(event.remainingCount()).isEqualTo(2);
+              assertThat(event.createdGroupCount()).isEqualTo(2);
+              assertThat(event.result()).isEqualTo("success");
+              assertThat(event.reasonCode()).isNull();
+              assertThat(event.durationMs()).isNotNegative();
+            });
   }
 
   @Test
@@ -122,11 +127,14 @@ class MatchingApplicationServiceTest {
     assertThat(studyGroupRepository.findAllByAcademicTerm(currentTerm))
         .extracting(StudyGroup::getTag)
         .containsExactly(7, 8);
-    assertThat(events).singleElement().satisfies(event -> {
-      assertThat(event.applicantCount()).isEqualTo(3);
-      assertThat(event.assignedCount()).isEqualTo(3);
-      assertThat(event.createdGroupCount()).isEqualTo(1);
-    });
+    assertThat(events)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.applicantCount()).isEqualTo(3);
+              assertThat(event.assignedCount()).isEqualTo(3);
+              assertThat(event.createdGroupCount()).isEqualTo(1);
+            });
   }
 
   @Test
@@ -146,47 +154,59 @@ class MatchingApplicationServiceTest {
     // when
     matchingApplicationService.match(context);
     // then
-    assertThat(events).singleElement().satisfies(event -> {
-      assertThat(event.result()).isEqualTo("no_op");
-      assertThat(event.reasonCode()).isEqualTo("NO_UNASSIGNED_APPLICANTS");
-      assertThat(event.applicantCount()).isZero();
-      assertThat(event.assignedCount()).isZero();
-      assertThat(event.remainingCount()).isZero();
-      assertThat(event.createdGroupCount()).isZero();
-    });
+    assertThat(events)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.result()).isEqualTo("no_op");
+              assertThat(event.reasonCode()).isEqualTo("NO_UNASSIGNED_APPLICANTS");
+              assertThat(event.applicantCount()).isZero();
+              assertThat(event.assignedCount()).isZero();
+              assertThat(event.remainingCount()).isZero();
+              assertThat(event.createdGroupCount()).isZero();
+            });
   }
 
   @Test
   void 그룹구성이_불가능하면_미배정인원과_사유를_기록한다() {
     // given
     academicTermRepository.save(currentTerm);
-    studyApplicantRepository.saveAll(List.of(createApplicant(1, primaryCourse), createApplicant(2, primaryCourse)));
+    studyApplicantRepository.saveAll(
+        List.of(createApplicant(1, primaryCourse), createApplicant(2, primaryCourse)));
     // when
     matchingApplicationService.match(context);
     // then
-    assertThat(events).singleElement().satisfies(event -> {
-      assertThat(event.result()).isEqualTo("no_op");
-      assertThat(event.reasonCode()).isEqualTo("NO_ELIGIBLE_GROUPS");
-      assertThat(event.applicantCount()).isEqualTo(2);
-      assertThat(event.remainingCount()).isEqualTo(2);
-      assertThat(event.assignedCount()).isZero();
-      assertThat(event.createdGroupCount()).isZero();
-    });
+    assertThat(events)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.result()).isEqualTo("no_op");
+              assertThat(event.reasonCode()).isEqualTo("NO_ELIGIBLE_GROUPS");
+              assertThat(event.applicantCount()).isEqualTo(2);
+              assertThat(event.remainingCount()).isEqualTo(2);
+              assertThat(event.assignedCount()).isZero();
+              assertThat(event.createdGroupCount()).isZero();
+            });
   }
 
   @Test
   void 그룹저장이_실패하면_완료이벤트를_발행하지_않는다() {
     // given
     academicTermRepository.save(currentTerm);
-    studyApplicantRepository.saveAll(List.of(
-        createApplicant(1, primaryCourse), createApplicant(2, primaryCourse),
-        createApplicant(3, primaryCourse)));
+    studyApplicantRepository.saveAll(
+        List.of(
+            createApplicant(1, primaryCourse),
+            createApplicant(2, primaryCourse),
+            createApplicant(3, primaryCourse)));
     StudyGroupRepository failingRepository = mock(StudyGroupRepository.class);
     RuntimeException failure = new IllegalStateException("save failed");
     when(failingRepository.saveAll(any())).thenThrow(failure);
-    MatchingApplicationService service = new MatchingApplicationService(
-        academicTermRepository, studyApplicantRepository, failingRepository,
-        event -> events.add((MatchingExecutedEvent) event));
+    MatchingApplicationService service =
+        new MatchingApplicationService(
+            academicTermRepository,
+            studyApplicantRepository,
+            failingRepository,
+            event -> events.add((MatchingExecutedEvent) event));
     // when then
     assertThatThrownBy(() -> service.match(context)).isSameAs(failure);
     assertThat(events).isEmpty();

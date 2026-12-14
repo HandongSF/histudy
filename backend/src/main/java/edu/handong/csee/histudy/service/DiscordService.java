@@ -41,8 +41,7 @@ public class DiscordService {
       }
     } catch (Exception notificationFailure) {
       if (isTimeout(notificationFailure)) {
-        log.warn(
-            "discord_notification_timeout request_id={} error_id={}", requestId, errorId);
+        log.warn("discord_notification_timeout request_id={} error_id={}", requestId, errorId);
       } else {
         log.error(
             "discord_notification_failed request_id={} error_id={} exception_type={}",

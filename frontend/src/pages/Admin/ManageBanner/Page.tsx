@@ -219,7 +219,9 @@ export default function ManageBannerPage() {
    const isSubmitting = isCreating || isUpdating || isDeleting || isReordering;
    const editingBanner = useMemo(
       () =>
-         typeof editingRowId === 'number' ? displayBanners.find((banner) => banner.id === editingRowId) ?? null : null,
+         typeof editingRowId === 'number'
+            ? (displayBanners.find((banner) => banner.id === editingRowId) ?? null)
+            : null,
       [displayBanners, editingRowId],
    );
 
@@ -354,7 +356,7 @@ export default function ManageBannerPage() {
          }
 
          resetEditor();
-         refetch();
+         void refetch();
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '배너 저장에 실패했습니다.'));
       }
@@ -372,7 +374,7 @@ export default function ManageBannerPage() {
          }
          setBannerPendingDelete(null);
          toast.success('배너가 삭제되었습니다.');
-         refetch();
+         void refetch();
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '배너 삭제에 실패했습니다.'));
       }
@@ -387,7 +389,7 @@ export default function ManageBannerPage() {
             },
          });
          toast.success(banner.active ? '배너를 숨겼습니다.' : '배너를 노출했습니다.');
-         refetch();
+         void refetch();
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '배너 노출 상태 변경에 실패했습니다.'));
       }
@@ -418,7 +420,7 @@ export default function ManageBannerPage() {
       try {
          await reorderBanners(reordered.map((banner) => banner.id));
          toast.success('배너 순서가 변경되었습니다.');
-         refetch();
+         void refetch();
       } catch (error) {
          setDisplayBanners(previousBanners);
          toast.error(formatApiErrorMessage(error, '배너 순서 변경에 실패했습니다.'));
@@ -499,8 +501,8 @@ export default function ManageBannerPage() {
                         {formState.image
                            ? `선택된 파일: ${formState.image.name}`
                            : mode === 'edit'
-                           ? '이미지를 바꾸지 않으면 기존 이미지를 유지합니다.'
-                           : '생성 시 이미지 파일이 필수입니다.'}
+                             ? '이미지를 바꾸지 않으면 기존 이미지를 유지합니다.'
+                             : '생성 시 이미지 파일이 필수입니다.'}
                      </p>
                   </div>
                   <div className="rounded-md border bg-muted/20 p-3 text-xs text-muted-foreground">

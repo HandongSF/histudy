@@ -29,11 +29,7 @@ public class Banner extends BaseTime {
 
   @Builder
   public Banner(
-      String label,
-      String imagePath,
-      String redirectUrl,
-      boolean active,
-      int displayOrder) {
+      String label, String imagePath, String redirectUrl, boolean active, int displayOrder) {
     this.label = label;
     this.imagePath = imagePath;
     this.redirectUrl = redirectUrl;

@@ -19,7 +19,7 @@ export default function CreateGroupPage() {
 
    const { mutate: deleteUserFormMutation } = useMutation(deleteUserForm, {
       onSuccess: () => {
-         refetch();
+         void refetch();
          toast.success('삭제 완료!');
       },
       onError: (error) => {
@@ -33,7 +33,7 @@ export default function CreateGroupPage() {
 
    const { mutate: teamMatchMutation, isLoading: isTeamMatchLoading } = useMutation(teamMatch, {
       onSuccess: () => {
-         refetch();
+         void refetch();
          toast.success('매칭 완료!');
       },
       onError: (error) => {

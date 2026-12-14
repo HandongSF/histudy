@@ -7,7 +7,6 @@ import { useQuery } from 'react-query';
 import { Button } from '@/components/ui/button';
 import { WaveLoading } from '@/components/WaveLoading';
 import { paths } from '@/const/paths';
-import { useAuth } from '@/hooks/auth';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 export default function OverviewApplicationPage() {

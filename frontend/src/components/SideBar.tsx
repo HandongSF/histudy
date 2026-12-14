@@ -35,7 +35,7 @@ import {
    type LucideIcon,
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { useHIState, useHIStateValue } from '@/hooks/HIState';
+import { useHIStateValue } from '@/hooks/HIState';
 
 interface NavItem {
    name: string;

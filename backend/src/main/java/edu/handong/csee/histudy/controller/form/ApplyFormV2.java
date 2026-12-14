@@ -9,7 +9,7 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class ApplyFormV2 {
 
-    private List<Long> friendIds;
+  private List<Long> friendIds;
 
-    private List<Long> courseIds;
+  private List<Long> courseIds;
 }

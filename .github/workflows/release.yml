@@ -4,14 +4,15 @@ name: Release
 # Release. Servers pick it up themselves with deploy/deploy.sh --poll, so nothing
 # connects into the on-premise network and no self-hosted runner is needed.
 #
-# - main push: called from ci.yml after checks pass. Overwrites the assets of the
-#   rolling prerelease "dev", which the dev server polls.
+# - main push: overwrites the assets of the rolling prerelease "dev", which the dev server polls.
 # - vX.Y.Z tag on a main commit: creates release "vX.Y.Z", which the prod server polls as
 #   the latest release (prereleases are never "latest").
+# Either way the commit must have passed ci-gate. Every main commit comes through the merge queue,
+# whose commit becomes the main commit as is, so ci-gate already ran on it and CI does not rerun.
 on:
-  workflow_call:
   workflow_dispatch:
   push:
+    branches: ["main"]
     # Only plain vX.Y.Z goes to prod; anything else (v1.0-rc1, vtest) does not run.
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
@@ -47,21 +48,22 @@ jobs:
             if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "::error::$GITHUB_REF_NAME is not vX.Y.Z"; exit 1
             fi
-            # Only commits on main whose CI passed are released to prod. The jar build
-            # itself runs no tests, so this check is what keeps untested code out.
+            # Only commits on main are released to prod.
             if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
               echo "::error::$GITHUB_REF_NAME does not point to a commit on main"; exit 1
-            fi
-            passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=CI%20result" \
-              --jq '[.check_runs[].conclusion] | any(. == "success")')
-            if [ "$passed" != true ]; then
-              echo "::error::CI result has not passed on $GITHUB_SHA. Wait for CI on main, then re-run this workflow."; exit 1
             fi
             { echo "RELEASE=$GITHUB_REF_NAME"; echo "VERSION=$GITHUB_REF_NAME"; } >> "$GITHUB_ENV"
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
             { echo "RELEASE=dev"; echo "VERSION=${GITHUB_SHA:0:7}"; } >> "$GITHUB_ENV"
           else
             echo "::error::run on main or push a vX.Y.Z tag"; exit 1
+          fi
+          # The jar build runs no tests, so this check is what keeps untested code out. ci-gate ran
+          # in the merge queue on this very commit. "CI result" is its name before the rename.
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name == "ci-gate" or .name == "CI result") | .conclusion] | any(. == "success")')
+          if [ "$passed" != true ]; then
+            echo "::error::ci-gate has not passed on $GITHUB_SHA"; exit 1
           fi
 
       # Same build as the image (Dockerfile "builder" stage). VITE_PUBLIC_URL and

@@ -1,8 +1,8 @@
 {
    "compilerOptions": {
-      "baseUrl": ".",
       "paths": {
-         "@/*": ["./src/*"]
+         "@/*": ["./src/*"],
+         "src/*": ["./src/*"]
       },
       "target": "ESNext",
       "lib": ["dom", "dom.iterable", "esnext"],
@@ -19,7 +19,7 @@
       "isolatedModules": true,
       "strictNullChecks": true,
       "resolveJsonModule": true,
-      "moduleResolution": "node",
+      "moduleResolution": "bundler",
       "noFallthroughCasesInSwitch": true,
       "useUnknownInCatchVariables": false,
       "allowSyntheticDefaultImports": true,

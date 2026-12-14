@@ -1,8 +1,5 @@
 package edu.handong.csee.histudy.service;
 
-import edu.handong.csee.histudy.observability.audit.*;
-import java.util.ArrayList;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
@@ -15,6 +12,7 @@ import edu.handong.csee.histudy.domain.StudyReport;
 import edu.handong.csee.histudy.domain.TermType;
 import edu.handong.csee.histudy.domain.User;
 import edu.handong.csee.histudy.dto.ReportDto;
+import edu.handong.csee.histudy.observability.audit.*;
 import edu.handong.csee.histudy.service.command.ReportCommand;
 import edu.handong.csee.histudy.service.repository.fake.FakeAcademicTermRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeCourseRepository;
@@ -22,6 +20,7 @@ import edu.handong.csee.histudy.service.repository.fake.FakeStudyGroupRepository
 import edu.handong.csee.histudy.service.repository.fake.FakeStudyReportRepository;
 import edu.handong.csee.histudy.service.repository.fake.FakeUserRepository;
 import edu.handong.csee.histudy.util.ImagePathMapper;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,7 +97,8 @@ class ReportServiceTest {
             courseRepository,
             studyGroupRepository,
             academicTermRepository,
-            imagePathMapper, events::add);
+            imagePathMapper,
+            events::add);
   }
 
   @Test
@@ -122,7 +122,8 @@ class ReportServiceTest {
             List.of(savedPrimaryCourse.getCourseId()));
 
     // When
-    ReportDto.ReportInfo result = reportService.createReport(command, "member@histudy.com", context);
+    ReportDto.ReportInfo result =
+        reportService.createReport(command, "member@histudy.com", context);
 
     // Then
     assertThat(studyReportRepository.findAll()).hasSize(1);
@@ -256,8 +257,7 @@ class ReportServiceTest {
     userRepository.save(memberUser);
 
     // When
-    Optional<ReportDto.ReportInfo> result =
-        reportService.getReport(1L, "member@histudy.com");
+    Optional<ReportDto.ReportInfo> result = reportService.getReport(1L, "member@histudy.com");
 
     // Then
     assertThat(result).isEmpty();
@@ -301,7 +301,8 @@ class ReportServiceTest {
 
     // When
     boolean updated =
-        reportService.updateReport(savedReport.getStudyReportId(), command, "member@histudy.com", context);
+        reportService.updateReport(
+            savedReport.getStudyReportId(), command, "member@histudy.com", context);
 
     // Then
     assertThat(updated).isTrue();
@@ -342,8 +343,7 @@ class ReportServiceTest {
                 .images(List.of())
                 .courses(List.of(savedCourse))
                 .build());
-    ReportCommand command =
-        new ReportCommand("침범", "수정 시도", 90L, List.of(), List.of(), List.of());
+    ReportCommand command = new ReportCommand("침범", "수정 시도", 90L, List.of(), List.of(), List.of());
 
     // When
     boolean updated =
@@ -430,12 +430,12 @@ class ReportServiceTest {
     // given
     ReportCommand command = new ReportCommand(null, null, null, List.of(), List.of(), List.of());
     // when then
-    assertThatNullPointerException().isThrownBy(() ->
-        reportService.createReport(command, "missing@example.com", null));
-    assertThatNullPointerException().isThrownBy(() ->
-        reportService.updateReport(1L, command, "missing@example.com", null));
-    assertThatNullPointerException().isThrownBy(() ->
-        reportService.deleteReport(1L, "missing@example.com", null));
+    assertThatNullPointerException()
+        .isThrownBy(() -> reportService.createReport(command, "missing@example.com", null));
+    assertThatNullPointerException()
+        .isThrownBy(() -> reportService.updateReport(1L, command, "missing@example.com", null));
+    assertThatNullPointerException()
+        .isThrownBy(() -> reportService.deleteReport(1L, "missing@example.com", null));
     assertThat(studyReportRepository.findAll()).isEmpty();
     assertThat(events).isEmpty();
   }

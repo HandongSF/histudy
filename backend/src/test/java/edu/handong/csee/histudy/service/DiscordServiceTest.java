@@ -54,8 +54,7 @@ class DiscordServiceTest {
     MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/users/42");
 
     // when
-    discordService.notifyException(
-        exception, new ServletWebRequest(request), REQUEST_ID, ERROR_ID);
+    discordService.notifyException(exception, new ServletWebRequest(request), REQUEST_ID, ERROR_ID);
 
     // then
     var payloadCaptor = org.mockito.ArgumentCaptor.forClass(Payload.class);

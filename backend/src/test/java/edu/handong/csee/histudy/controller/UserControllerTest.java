@@ -92,9 +92,9 @@ class UserControllerTest {
     when(user.getRole()).thenReturn(Role.USER);
     List<User> users = List.of(user);
 
-    when(jwtService.extractToken(any(Optional.class))).thenReturn("access-token");
+    when(jwtService.extractToken(any())).thenReturn("access-token");
     when(jwtService.validate(anyString())).thenReturn(claims);
-    when(userService.search(any(Optional.class))).thenReturn(users);
+    when(userService.search(any())).thenReturn(users);
 
     mockMvc
         .perform(
@@ -113,9 +113,9 @@ class UserControllerTest {
     when(user.getRole()).thenReturn(Role.USER);
     List<User> users = List.of(user);
 
-    when(jwtService.extractToken(any(Optional.class))).thenReturn("access-token");
+    when(jwtService.extractToken(any())).thenReturn("access-token");
     when(jwtService.validate(anyString())).thenReturn(claims);
-    when(userService.search(any(Optional.class))).thenReturn(users);
+    when(userService.search(any())).thenReturn(users);
 
     mockMvc
         .perform(
@@ -129,7 +129,7 @@ class UserControllerTest {
     Claims claims = userClaims("user@test.com");
 
     UserDto.UserMe userMe = mock(UserDto.UserMe.class);
-    when(userService.getUserMe(any(Optional.class))).thenReturn(userMe);
+    when(userService.getUserMe(any())).thenReturn(userMe);
 
     mockMvc
         .perform(get("/api/users/me").requestAttr("claims", claims))
@@ -207,9 +207,9 @@ class UserControllerTest {
     String token = "Bearer access-token";
     Claims claims = userClaims("user@test.com");
 
-    when(jwtService.extractToken(any(Optional.class))).thenReturn("access-token");
+    when(jwtService.extractToken(any())).thenReturn("access-token");
     when(jwtService.validate(anyString())).thenReturn(claims);
-    when(userService.search(any(Optional.class))).thenReturn(List.of());
+    when(userService.search(any())).thenReturn(List.of());
 
     mockMvc
         .perform(get("/api/users").header(HttpHeaders.AUTHORIZATION, token))

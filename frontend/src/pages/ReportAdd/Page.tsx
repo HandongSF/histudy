@@ -73,7 +73,13 @@ const reportFormSchema = z.object({
 
 type ReportFormState = z.infer<typeof reportFormSchema>;
 
-function ReportContentField({ control, trigger }: { control: Control<ReportFormState>; trigger: () => Promise<boolean> }) {
+function ReportContentField({
+   control,
+   trigger,
+}: {
+   control: Control<ReportFormState>;
+   trigger: () => Promise<boolean>;
+}) {
    const content = useWatch({
       control,
       name: 'content',
@@ -89,13 +95,7 @@ function ReportContentField({ control, trigger }: { control: Control<ReportFormS
             aria-live="polite"
          >
             <span className="text-muted-foreground">공백 포함 글자 수</span>
-            <span
-               className={
-                  isContentOverLimit
-                     ? 'font-medium text-destructive'
-                     : 'text-muted-foreground'
-               }
-            >
+            <span className={isContentOverLimit ? 'font-medium text-destructive' : 'text-muted-foreground'}>
                {contentCharacterCount} / {REPORT_CONTENT_MAX_LENGTH}자
             </span>
          </div>
@@ -170,7 +170,7 @@ export default function ReportAddPage() {
       },
    });
 
-   const [previewImages, blobImages] = form.watch(['previewImages', 'blobImages']);
+   const [previewImages] = form.watch(['previewImages', 'blobImages']);
 
    const onValid = async (formData: ReportFormState) => {
       if (formData.blobImages.some(isReportImageFileSizeExceeded)) {
@@ -227,7 +227,7 @@ export default function ReportAddPage() {
          toast.error(formatApiErrorMessage(error, '보고서 제출에 실패했습니다.'));
          return;
       }
-      queryClient.invalidateQueries({ queryKey: ['reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
 
       toast.success('보고서 제출이 완료되었습니다.');
       navigate(paths.reports.root);
@@ -318,12 +318,13 @@ export default function ReportAddPage() {
 
       reader.readAsDataURL(targetBlob);
 
-      form.setValue('blobImages', [
-         ...form.getValues('blobImages'),
-         blobToFile(targetBlob, `histudy_${crypto.randomUUID()}.webp`),
-      ], {
-         shouldValidate: true,
-      });
+      form.setValue(
+         'blobImages',
+         [...form.getValues('blobImages'), blobToFile(targetBlob, `histudy_${crypto.randomUUID()}.webp`)],
+         {
+            shouldValidate: true,
+         },
+      );
       form.setValue('uploadedBlobPaths', [...form.getValues('uploadedBlobPaths'), null], {
          shouldValidate: true,
       });

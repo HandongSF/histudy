@@ -50,7 +50,7 @@ export default function ManageStudentPage() {
             sid: formData.sid!,
             team: formData.group!,
          });
-         refetch();
+         void refetch();
          setEditingId(null);
          setFormData({});
       } catch (error) {
@@ -150,7 +150,7 @@ export default function ManageStudentPage() {
                               <TableCell>
                                  <Input
                                     name="group"
-                                    value={formData.group === null ? '' : formData.group ?? ''}
+                                    value={formData.group === null ? '' : (formData.group ?? '')}
                                     onChange={handleChange}
                                     className="h-8"
                                     type="number"

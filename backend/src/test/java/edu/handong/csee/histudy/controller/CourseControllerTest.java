@@ -32,8 +32,11 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(CourseController.class)
 class CourseControllerTest {
   private final edu.handong.csee.histudy.observability.audit.AuditContext auditContext =
-      new edu.handong.csee.histudy.observability.audit.AuditContext("request-admin", 42L, edu.handong.csee.histudy.domain.Role.ADMIN);
-  @MockitoBean private edu.handong.csee.histudy.observability.audit.AuditContextResolver auditContextResolver;
+      new edu.handong.csee.histudy.observability.audit.AuditContext(
+          "request-admin", 42L, edu.handong.csee.histudy.domain.Role.ADMIN);
+
+  @MockitoBean
+  private edu.handong.csee.histudy.observability.audit.AuditContextResolver auditContextResolver;
 
   private MockMvc mockMvc;
 
@@ -66,10 +69,7 @@ class CourseControllerTest {
 
     MockMultipartFile file =
         new MockMultipartFile(
-            "file",
-            "courses.csv",
-            "text/csv",
-            "title,code,prof\r\n자료구조,CSE201,김교수\r\n".getBytes());
+            "file", "courses.csv", "text/csv", "title,code,prof\r\n자료구조,CSE201,김교수\r\n".getBytes());
 
     doNothing().when(courseService).replaceCourses(any(), any());
 
@@ -86,7 +86,10 @@ class CourseControllerTest {
     Claims claims = adminClaims("admin@test.com");
     MockMultipartFile file =
         new MockMultipartFile(
-            "file", "courses.csv", "text/csv ; charset=utf-8", "title,code,prof\r\n자료구조,CSE201,김교수\r\n".getBytes());
+            "file",
+            "courses.csv",
+            "text/csv ; charset=utf-8",
+            "title,code,prof\r\n자료구조,CSE201,김교수\r\n".getBytes());
     doNothing().when(courseService).replaceCourses(any(), any());
 
     // When Then
@@ -102,7 +105,10 @@ class CourseControllerTest {
     Claims claims = adminClaims("admin@test.com");
     MockMultipartFile file =
         new MockMultipartFile(
-            "file", "courses.csv", "application/octet-stream", "title,code,prof\r\n자료구조,CSE201,김교수\r\n".getBytes());
+            "file",
+            "courses.csv",
+            "application/octet-stream",
+            "title,code,prof\r\n자료구조,CSE201,김교수\r\n".getBytes());
     doNothing().when(courseService).replaceCourses(any(), any());
 
     // When Then
@@ -134,7 +140,8 @@ class CourseControllerTest {
     Claims claims = adminClaims("admin@test.com");
 
     MockMultipartFile file =
-        new MockMultipartFile("file", "courses.xlsx", "application/vnd.ms-excel", "data".getBytes());
+        new MockMultipartFile(
+            "file", "courses.xlsx", "application/vnd.ms-excel", "data".getBytes());
 
     // When Then
     mockMvc
@@ -151,7 +158,10 @@ class CourseControllerTest {
 
     MockMultipartFile file =
         new MockMultipartFile(
-            "file", "courses.csv", "text/csv", "name,number,teacher\r\n자료구조,CSE201,김교수\r\n".getBytes());
+            "file",
+            "courses.csv",
+            "text/csv",
+            "name,number,teacher\r\n자료구조,CSE201,김교수\r\n".getBytes());
 
     // When Then
     mockMvc
@@ -258,7 +268,9 @@ class CourseControllerTest {
   void 없는_강의삭제시_찾을수없음으로_응답한다() throws Exception {
     // Given
     Claims claims = adminClaims("admin@test.com");
-    doThrow(new CourseNotFoundException()).when(courseService).deleteCurrentCourse(1L, auditContext);
+    doThrow(new CourseNotFoundException())
+        .when(courseService)
+        .deleteCurrentCourse(1L, auditContext);
 
     // When Then
     mockMvc
