@@ -10,6 +10,10 @@ on:
   pull_request_review:
     types: [submitted]
 
+env:
+  # Non-interactive runs end as soon as Claude finishes a turn, so disable background subagents and tasks.
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+
 jobs:
   claude:
     # Only repository members can invoke Claude, since it may push commits and open PRs.
@@ -73,6 +77,9 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # claude-code-action defaults bot_id to 41898282 (github-actions[bot]), so GitHub attributes
+          # commits to github-actions[bot]. Set claude[bot]'s real user ID instead.
+          bot_id: '209825114'
           # Fork PRs get no automatic review; a member asks for one here with @claude. Without this
           # the action skips fork PRs. Fork runs are read-only plus inline review comments (see claude_args).
           allow_fork_prs: 'true'
@@ -89,4 +96,4 @@ jobs:
             --model claude-opus-5-5
             ${{ steps.pr.outputs.fork == 'true'
               && '--allowedTools "Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue list:*),mcp__github_inline_comment__create_inline_comment" --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git commit:*),Bash(git rm:*),Bash(git push:*)"'
-              || format('--allowedTools "Bash(./gradlew:*),Bash(pnpm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh api repos/{0}/pulls/*/comments/*/replies:*),mcp__github_inline_comment__create_inline_comment"', github.repository) }}
+              || format('--allowedTools "Bash(./backend/gradlew *),Bash(backend/gradlew *),Bash(./gradlew *),Bash(pnpm *),Bash(cd backend),Bash(cd frontend),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh api repos/{0}/pulls/*/comments/*/replies *),Bash(gh api -X POST repos/{0}/pulls/*/comments/*/replies *),Bash(gh api --method POST repos/{0}/pulls/*/comments/*/replies *),mcp__github_inline_comment__create_inline_comment"', github.repository) }}
