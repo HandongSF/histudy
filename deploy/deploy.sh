@@ -30,6 +30,8 @@ releases_url=https://github.com/HandongSF/histudy/releases
 releases=$base/releases
 hold=$base/HOLD
 keep=5
+DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+discord_url_re='^https://[^[:space:]"\]+$'
 
 log() { echo "[$(date '+%F %T')] $*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
@@ -37,6 +39,37 @@ prop() { systemctl show "$SERVICE" -p "$1" --value; }
 current() { cat "$releases/CURRENT" 2>/dev/null || true; }
 # compose.dev.yml의 ./live가 COMPOSE_FILE의 위치와 관계없이 이 폴더의 live/(LIVE_JAR)를 가리키게 한다.
 compose() { docker compose --project-directory "$base" -f "$COMPOSE_FILE" "$@"; }
+
+release_url() {
+  if [[ $CHANNEL = prod && ${1:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "$releases_url/tag/$1"
+  fi
+  return 0
+}
+
+# $1=color(10진), $2=title, $3=url(빈 값이면 생략), $4=description(JSON \n 포함 가능)
+notify_discord() {
+  [ -n "$DISCORD_WEBHOOK_URL" ] || return 0
+  if ! [[ $DISCORD_WEBHOOK_URL =~ $discord_url_re ]]; then
+    log "WARN: DISCORD_WEBHOOK_URL 형식이 올바르지 않아 알림을 건너뜀"
+    return 0
+  fi
+  local url_part="" desc_part="" ts payload code rc=0
+  [ -z "${3:-}" ] || url_part="\"url\":\"$3\","
+  [ -z "${4:-}" ] || desc_part="\"description\":\"$4\","
+  ts=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null) || ts=""
+  payload="{\"username\":\"HIStudy\",\"embeds\":[{\"title\":\"$2\",${url_part}${desc_part}\"color\":$1${ts:+,\"timestamp\":\"$ts\"}}]}"
+  code=$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' \
+    -H 'Content-Type: application/json' \
+    --data-raw "$payload" \
+    -K <(printf 'url = "%s"\n' "$DISCORD_WEBHOOK_URL") 2>/dev/null) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    log "WARN: 디스코드 알림 전송 실패 (curl 종료 코드 $rc)"
+  elif [[ $code != 2?? ]]; then
+    log "WARN: 디스코드 알림 전송 실패 (HTTP $code)"
+  fi
+  return 0
+}
 
 # 서비스가 실제로 켜는 Spring 프로필 목록. Spring 우선순위대로 --인자 > -D 시스템 속성 > 환경 변수.
 active_profiles() {   # $1 = ExecStart, $2 = Environment
@@ -169,24 +202,43 @@ release_exists() {
 latest_url() { [ "$CHANNEL" = prod ] && echo "$releases_url/latest/download" || echo "$releases_url/download/dev"; }
 
 switch_to() {   # $1 = releases 안의 버전 이름
-  local prev; prev=$(current)
+  local prev prefix="" url ver_desc=""
+  prev=$(current)
   [ "$1" != "$prev" ] || { log "이미 $1 실행 중"; return 0; }
   if [ "$RESTART" = systemd ] && [ "$(prop MainPID)" = 0 ]; then
     die "서비스가 실행 중이 아니라 배포하지 않음 (sudo 없이는 켤 수 없으므로 관리자 필요)"
   fi
+  [ "$CHANNEL" = prod ] || prefix="[$CHANNEL] "
+  url=$(release_url "$1")
+  [ -z "$prev" ] || ver_desc='`'"$prev"'` → `'"$1"'`'
   log "배포 시작: ${prev:-(없음)} → $1"
   activate "$releases/$1.jar"
   if restart_and_check; then
     echo "$1" > "$releases/CURRENT"
     if [ -n "$prev" ]; then echo "$prev" > "$releases/PREVIOUS"; fi
     prune; log "배포 완료: $1"
+    case ${mode:-} in
+      --poll|--resume) notify_discord 3066993 "${prefix}$1 배포 완료" "$url" "$ver_desc" ;;
+      --rollback) notify_discord 15105570 "${prefix}$1 수동 롤백" "$url" "${ver_desc:+$ver_desc\\n}자동 배포 보류 중" ;;
+      *) notify_discord 3447003 "${prefix}$1 수동 배포" "$url" "${ver_desc:+$ver_desc\\n}자동 배포 보류 중" ;;
+    esac
   else
     # 복구가 도중에 끊겨도 같은 버전을 다음 주기에 또 시도하지 않게 먼저 보류한다.
     touch "$hold"
-    [ -n "$prev" ] || die "헬스체크 실패, 되돌릴 이전 버전 없음. 자동 배포를 보류함"
+    if [ -z "$prev" ]; then
+      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "헬스체크 실패, 되돌릴 이전 버전 없음\\n자동 배포 보류 중 · **즉시 서버 확인 필요**"
+      die "헬스체크 실패, 되돌릴 이전 버전 없음. 자동 배포를 보류함"
+    fi
     log "헬스체크 실패 → $prev 로 롤백"
-    activate "$releases/$prev.jar" || die "$prev jar를 되돌려 놓지 못함(디스크 공간 등). 자동 배포를 보류함. 즉시 서버 확인 필요"
-    restart_and_check || die "롤백 후에도 기동 실패. 자동 배포를 보류함. 즉시 서버 로그 확인 필요"
+    if ! activate "$releases/$prev.jar"; then
+      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "$prev jar를 되돌려 놓지 못함\\n자동 배포 보류 중 · **즉시 서버 확인 필요**"
+      die "$prev jar를 되돌려 놓지 못함(디스크 공간 등). 자동 배포를 보류함. 즉시 서버 확인 필요"
+    fi
+    if ! restart_and_check; then
+      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "롤백 후에도 기동 실패\\n자동 배포 보류 중 · **즉시 서버 확인 필요**"
+      die "롤백 후에도 기동 실패. 자동 배포를 보류함. 즉시 서버 로그 확인 필요"
+    fi
+    notify_discord 15105570 "${prefix}$1 배포 실패 → $prev 자동 롤백" "$url" "헬스체크 실패로 복구됨\\n자동 배포 보류 중"
     die "배포 실패, $prev 로 복구하고 자동 배포를 보류함 (원인 수정 후 --resume)"
   fi
 }
@@ -211,7 +263,15 @@ fi
 rm -f "$releases"/.download.*   # 중단된 다운로드 정리
 check
 case $1 in
-  --check) log "점검 통과 (CHANNEL=$CHANNEL RESTART=$RESTART 현재=$(current)${sig:+ 재시작 신호=SIG$sig})"; exit 0 ;;
+  --check)
+    discord_state=꺼짐
+    if [ -n "$DISCORD_WEBHOOK_URL" ]; then
+      [[ $DISCORD_WEBHOOK_URL =~ $discord_url_re ]] \
+        || die "DISCORD_WEBHOOK_URL 형식이 올바르지 않음 (https://로 시작해야 함)"
+      discord_state=켜짐
+    fi
+    log "점검 통과 (CHANNEL=$CHANNEL RESTART=$RESTART 현재=$(current)${sig:+ 재시작 신호=SIG$sig} 디스코드=$discord_state)"
+    exit 0 ;;
   --poll) [ ! -f "$hold" ] || exit 0 ;;
   --resume) rm -f "$hold"; log "자동 배포 보류 해제" ;;
 esac
