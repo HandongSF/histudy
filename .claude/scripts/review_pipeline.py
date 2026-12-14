@@ -15,8 +15,21 @@ REVIEW_MARKER = "<!-- claude-review -->"
 SUMMARY_MARKER = "<!-- claude-review-summary -->"
 
 VALID_CATEGORIES = {"bug", "logic", "security", "rule"}
+CATEGORY_LABELS = {
+    "bug": "버그",
+    "logic": "로직",
+    "security": "보안",
+    "rule": "규칙",
+}
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+SEVERITY_BADGES = {
+    "CRITICAL": "🔴",
+    "HIGH": "🟠",
+    "MEDIUM": "🟡",
+    "LOW": "⚪",
+}
 POSTABLE_SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM")
+MAX_CHECKED_POINTS = 5
 CHECKLIST_KEYS = (
     "in_diff",
     "verified_in_code",
@@ -28,6 +41,9 @@ CHECKLIST_KEYS = (
 NUMERIC_ID_RE = re.compile(r"^[1-9][0-9]*$")
 HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 SUGGESTION_BLOCK_RE = re.compile(r"\n?```suggestion\b.*?```", re.DOTALL)
+LEGACY_TIER_PREFIX_RE = re.compile(r"^\*\*\[(CRITICAL|HIGH|MEDIUM|LOW)\]\*\*\s*")
+BACKTICK_RUN_RE = re.compile(r"`+")
+GIT_RENAME_BRACE_RE = re.compile(r"\{[^{}]* => ([^{}]*)\}")
 
 
 def _normalize_path(raw: str) -> str:
@@ -94,6 +110,18 @@ def validate_candidates_doc(doc: Any, max_candidates: int = 10) -> dict[str, Any
 
     range_summary = _require_non_empty_str(doc, "range_summary", "root")
     summary_markdown = _require_non_empty_str(doc, "summary_markdown", "root")
+
+    raw_checked = doc.get("checked_points")
+    checked_points: list[str] = []
+    if raw_checked is not None:
+        if not isinstance(raw_checked, list) or not all(isinstance(x, str) for x in raw_checked):
+            raise ValueError("'checked_points' must be a list of strings")
+        for entry in raw_checked:
+            cleaned = entry.strip()
+            if cleaned and cleaned not in checked_points:
+                checked_points.append(cleaned)
+            if len(checked_points) >= MAX_CHECKED_POINTS:
+                break
 
     raw_candidates = doc.get("candidates")
     if not isinstance(raw_candidates, list):
@@ -183,6 +211,7 @@ def validate_candidates_doc(doc: Any, max_candidates: int = 10) -> dict[str, Any
         "summary_comment_id": summary_comment_id,
         "range_summary": range_summary,
         "summary_markdown": summary_markdown,
+        "checked_points": checked_points,
         "candidates": capped,
     }
 
@@ -323,62 +352,236 @@ def _load_diff_changed_lines(diff_range: str, repo_dir: Path) -> dict[str, dict[
     return parse_diff_changed_lines(result.stdout)
 
 
+def _load_diff_numstat_summary(diff_range: str, repo_dir: Path) -> str | None:
+    """Summarize changed files by top-level area and +/- lines for the review header."""
+    try:
+        result = subprocess.run(
+            ["git", "-c", "core.quotepath=false", "diff", "--numstat", diff_range],
+            cwd=repo_dir,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+    area_counts: dict[str, int] = {}
+    additions = 0
+    deletions = 0
+    total_files = 0
+
+    for line in result.stdout.splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) != 3:
+            continue
+        add_s, del_s, raw_path = parts
+        total_files += 1
+        if add_s.isdigit():
+            additions += int(add_s)
+        if del_s.isdigit():
+            deletions += int(del_s)
+        norm_path = _normalize_path(_unquote_git_path(raw_path))
+        if " => " in norm_path:
+            if "{" in norm_path:
+                norm_path = GIT_RENAME_BRACE_RE.sub(r"\1", norm_path)
+            else:
+                norm_path = norm_path.split(" => ", 1)[1]
+            norm_path = _normalize_path(norm_path)
+        area = norm_path.split("/", 1)[0] if "/" in norm_path else "root"
+        area_counts[area] = area_counts.get(area, 0) + 1
+
+    if total_files == 0:
+        return None
+
+    sorted_areas = sorted(area_counts.items(), key=lambda item: (-item[1], item[0]))
+    if len(sorted_areas) <= 3:
+        area_str = ", ".join(f"`{area}` {count}파일" for area, count in sorted_areas)
+    else:
+        head = ", ".join(f"`{area}` {count}파일" for area, count in sorted_areas[:3])
+        area_str = f"{head} 외 {len(sorted_areas) - 3}개 영역"
+    return f"{area_str} (+{additions} / -{deletions})"
+
+
+def _highest_severity_badge(counts: dict[str, int], unanchored: list[dict[str, Any]] | None = None) -> str:
+    for tier in POSTABLE_SEVERITIES:
+        if counts.get(tier, 0) > 0:
+            return SEVERITY_BADGES[tier]
+    if unanchored:
+        top = min(unanchored, key=lambda item: SEVERITY_ORDER.get(item.get("severity", "LOW"), 99))
+        return SEVERITY_BADGES.get(top.get("severity", "MEDIUM"), "🟡")
+    return "✅"
+
+
 def _format_tier_counts(counts: dict[str, int]) -> str:
     parts = [f"{tier} {counts[tier]}건" for tier in POSTABLE_SEVERITIES if counts.get(tier, 0) > 0]
     return ", ".join(parts)
 
 
+def _escape_table_cell(text: str) -> str:
+    return " ".join(text.replace("|", "\\|").splitlines()).strip()
+
+
+def _code_fence_for(text: str) -> str:
+    longest = max((len(m.group(0)) for m in BACKTICK_RUN_RE.finditer(text)), default=0)
+    return "`" * max(3, longest + 1)
+
+
 def _build_summary_body(
-    summary_markdown: str, counts: dict[str, int], unanchored_count: int = 0
+    summary_markdown: str,
+    counts: dict[str, int],
+    unanchored_count: int = 0,
+    *,
+    commit_sha: str | None = None,
+    unanchored: list[dict[str, Any]] | None = None,
 ) -> str:
     cleaned = summary_markdown.strip()
     if cleaned.startswith(SUMMARY_MARKER):
         cleaned = cleaned[len(SUMMARY_MARKER) :].lstrip()
     total = sum(counts.get(tier, 0) for tier in POSTABLE_SEVERITIES)
+    badge = _highest_severity_badge(counts, unanchored)
+    sha_suffix = f" (`{commit_sha[:7]}`)" if commit_sha else ""
     if total == 0 and unanchored_count == 0:
-        result_line = "**리뷰 결과**: 이 리뷰에서 열린 CRITICAL·HIGH·MEDIUM 스레드는 없습니다. 자세한 내용은 리뷰 본문을 참고하세요."
+        result_line = (
+            f"{badge} **리뷰 결과**{sha_suffix}: 이 리뷰에서 열린 CRITICAL·HIGH·MEDIUM 스레드는 없습니다. "
+            "점검 내역은 리뷰 본문을 참고하세요."
+        )
     elif total == 0 and unanchored_count > 0:
-        result_line = f"**리뷰 결과**: 인라인 스레드는 없으나 diff 위치가 맞지 않아 본문에 기록된 지적 {unanchored_count}건이 있습니다. 리뷰 본문을 확인하세요."
+        result_line = (
+            f"{badge} **리뷰 결과**{sha_suffix}: 인라인 스레드는 없으나 diff 위치가 맞지 않아 본문에 기록된 지적 "
+            f"{unanchored_count}건이 있습니다. 리뷰 본문을 확인하세요."
+        )
     else:
         breakdown = _format_tier_counts(counts)
         extra = f" (본문 별도 기록 {unanchored_count}건)" if unanchored_count > 0 else ""
-        result_line = f"**리뷰 결과**: 이 리뷰에서 인라인 스레드 {total}건({breakdown})을 열었습니다{extra}. 자세한 내용은 리뷰 본문과 스레드를 참고하세요."
-    return f"{SUMMARY_MARKER}\n{cleaned}\n\n{result_line}"
+        result_line = (
+            f"{badge} **리뷰 결과**{sha_suffix}: 인라인 스레드 {total}건({breakdown})을 열었습니다{extra}. "
+            "요약 표와 상세 내용은 리뷰 본문과 스레드를 참고하세요."
+        )
+    return f"{SUMMARY_MARKER}\n{cleaned}\n\n---\n{result_line}"
 
 
 def _build_review_body(
     range_summary: str,
     counts: dict[str, int],
     unanchored: list[dict[str, Any]] | None = None,
+    *,
+    kept: list[dict[str, Any]] | None = None,
+    checked_points: list[str] | None = None,
+    audit_rows: list[dict[str, Any]] | None = None,
+    diff_stat: str | None = None,
 ) -> str:
     unanchored = unanchored or []
+    kept = kept or []
+    checked_points = checked_points or []
+    audit_rows = audit_rows or []
     total = sum(counts.get(tier, 0) for tier in POSTABLE_SEVERITIES)
+    badge = _highest_severity_badge(counts, unanchored)
+
     if total == 0 and not unanchored:
-        return f"{REVIEW_MARKER}\n{range_summary}를 리뷰했습니다. CRITICAL·HIGH·MEDIUM 지적은 없습니다."
-    parts: list[str] = []
-    if total > 0:
+        heading = "### ✅ 발견된 지적 없음"
+    elif total > 0:
         breakdown = _format_tier_counts(counts)
-        parts.append(f"{REVIEW_MARKER}\n{range_summary}를 리뷰했습니다. 인라인 지적 {total}건({breakdown})을 남겼습니다.")
+        extra = f" · 본문 별도 기록 {len(unanchored)}건" if unanchored else ""
+        heading = f"### {badge} 인라인 지적 {total}건 ({breakdown}){extra}"
     else:
-        parts.append(
-            f"{REVIEW_MARKER}\n{range_summary}를 리뷰했습니다. PR diff에 직접 매핑되지 않은 확인된 지적 {len(unanchored)}건을 본문에 기록합니다."
-        )
+        heading = f"### {badge} 본문 기록 지적 {len(unanchored)}건 (diff 위치 미매칭)"
+
+    meta = f"> {range_summary}"
+    if diff_stat:
+        meta = f"{meta} · {diff_stat}"
+
+    sections: list[str] = [f"{REVIEW_MARKER}\n{heading}\n{meta}"]
+
+    if kept:
+        basename_counts: dict[str, int] = {}
+        for entry in kept:
+            base = Path(entry["path"]).name
+            basename_counts[base] = basename_counts.get(base, 0) + 1
+        table_lines = [
+            "| 등급 | 위치 | 요약 |",
+            "|---|---|---|",
+        ]
+        for entry in kept:
+            sev = entry["severity"]
+            sev_cell = f"{SEVERITY_BADGES.get(sev, '')} {sev}".strip()
+            base = Path(entry["path"]).name
+            display_path = entry["path"] if basename_counts[base] > 1 else base
+            loc_cell = f"`{_escape_table_cell(display_path)}:{entry['line']}`"
+            title_cell = _escape_table_cell(entry.get("title") or entry["body"].splitlines()[0])
+            table_lines.append(f"| {sev_cell} | {loc_cell} | {title_cell} |")
+        sections.append("\n".join(table_lines))
+
     if unanchored:
-        lines = ["\n**인라인 위치 미매칭 지적**"]
+        blocks = ["**인라인 위치 미매칭 지적**"]
         for item in unanchored:
-            lines.append(f"- `{item['path']}:{item['line']}` {item['body']}")
-        parts.append("\n".join(lines))
-    return "\n".join(parts)
+            blocks.append(f"#### `{item['path']}:{item['line']}`\n\n{item['body']}")
+        sections.append("\n\n".join(blocks))
+
+    if checked_points:
+        lines = ["**점검한 항목**"]
+        for point in checked_points:
+            lines.append(f"- {point}")
+        sections.append("\n".join(lines))
+
+    if audit_rows:
+        kept_n = sum(1 for r in audit_rows if r["status"] in {"KEPT", "BODY_ONLY"})
+        dropped_n = len(audit_rows) - kept_n
+        lines = [
+            "<details>",
+            f"<summary>교차 검증 상세 (후보 {len(audit_rows)}건 · 반영 {kept_n}건 · 기각 {dropped_n}건)</summary>",
+            "",
+        ]
+        for row in audit_rows:
+            status_label = "반영" if row["status"] in {"KEPT", "BODY_ONLY"} else "기각"
+            detail = row.get("summary") or row["reason"]
+            lines.append(
+                f"- `{row['id']}` ({row['severity']} · 신뢰도 {row['confidence']}) **{status_label}** — {detail}"
+            )
+        lines.extend(["", "</details>"])
+        sections.append("\n".join(lines))
+
+    return "\n\n".join(sections)
 
 
-def _format_comment_body(severity: str, body: str, *, strip_suggestion: bool = False) -> str:
-    stripped = body.strip()
+def _format_comment_body(
+    severity: str,
+    body: str,
+    *,
+    category: str | None = None,
+    title: str | None = None,
+    agent_prompt: str | None = None,
+    strip_suggestion: bool = False,
+) -> str:
+    stripped = LEGACY_TIER_PREFIX_RE.sub("", body.strip())
     if strip_suggestion:
         stripped = SUGGESTION_BLOCK_RE.sub("", stripped).strip()
-    prefix = f"**[{severity}]**"
-    if stripped.startswith(prefix):
-        return stripped
-    return f"{prefix} {stripped}"
+
+    badge = SEVERITY_BADGES.get(severity, "")
+    header_parts = [f"{badge} **{severity}**".strip()]
+    if category and category in CATEGORY_LABELS:
+        header_parts.append(CATEGORY_LABELS[category])
+    header = " · ".join(header_parts)
+    clean_title = title.strip() if isinstance(title, str) and title.strip() else ""
+    if clean_title:
+        header = f"{header} — **{clean_title}**"
+
+    parts = [header]
+    if stripped:
+        parts.append(stripped)
+
+    clean_prompt = agent_prompt.strip() if isinstance(agent_prompt, str) and agent_prompt.strip() else ""
+    if clean_prompt:
+        fence = _code_fence_for(clean_prompt)
+        parts.append(
+            "<details>\n"
+            "<summary>🤖 Prompt for AI Agents</summary>\n\n"
+            f"{fence}text\n"
+            f"{clean_prompt}\n"
+            f"{fence}\n\n"
+            "</details>"
+        )
+
+    return "\n\n".join(parts)
 
 
 def evaluate_verified_results(
@@ -390,6 +593,7 @@ def evaluate_verified_results(
         raise ValueError("verified.json must be an object containing a 'results' list")
 
     expected_ids = [c["id"] for c in candidates_doc["candidates"]]
+    candidates_by_id = {c["id"]: c for c in candidates_doc["candidates"]}
     results_by_id: dict[str, dict[str, Any]] = {}
 
     for idx, item in enumerate(verified_doc["results"]):
@@ -444,6 +648,26 @@ def evaluate_verified_results(
             if confidence < min_conf:
                 reason = f"confidence_below_{min_conf}({confidence})"
 
+        candidate = candidates_by_id[cid]
+        category = candidate.get("category")
+        raw_title = item.get("title")
+        if raw_title is not None and not isinstance(raw_title, str):
+            raise ValueError(f"{ctx}: 'title' must be a string or null")
+        resolved_title = (
+            raw_title.strip()
+            if isinstance(raw_title, str) and raw_title.strip()
+            else candidate.get("title", "")
+        )
+
+        raw_agent_prompt = item.get("agent_prompt")
+        if raw_agent_prompt is not None and not isinstance(raw_agent_prompt, str):
+            raise ValueError(f"{ctx}: 'agent_prompt' must be a string or null")
+        agent_prompt = (
+            raw_agent_prompt.strip()
+            if isinstance(raw_agent_prompt, str) and raw_agent_prompt.strip()
+            else None
+        )
+
         if reason is not None:
             audit_rows.append(
                 {
@@ -453,6 +677,7 @@ def evaluate_verified_results(
                     "confidence": confidence,
                     "status": "DROPPED",
                     "reason": reason,
+                    "summary": reason,
                 }
             )
             continue
@@ -466,12 +691,20 @@ def evaluate_verified_results(
         if changed_lines is not None:
             snapped = snap_line_to_diff(changed_lines, path, line)
             if snapped is None:
-                formatted_body = _format_comment_body(severity, comment_body, strip_suggestion=True)
+                formatted_body = _format_comment_body(
+                    severity,
+                    comment_body,
+                    category=category,
+                    title=resolved_title,
+                    agent_prompt=agent_prompt,
+                    strip_suggestion=True,
+                )
                 unanchored_entries.append(
                     {
                         "severity": severity,
                         "path": path,
                         "line": line,
+                        "title": resolved_title,
                         "body": formatted_body,
                     }
                 )
@@ -483,6 +716,7 @@ def evaluate_verified_results(
                         "confidence": confidence,
                         "status": "BODY_ONLY",
                         "reason": "not_in_pr_diff",
+                        "summary": f"{resolved_title} (diff 미매칭으로 본문 기록)" if resolved_title else "not_in_pr_diff",
                     }
                 )
                 continue
@@ -494,7 +728,12 @@ def evaluate_verified_results(
             line = target_line
 
         formatted_body = _format_comment_body(
-            severity, comment_body, strip_suggestion=(side == "LEFT")
+            severity,
+            comment_body,
+            category=category,
+            title=resolved_title,
+            agent_prompt=agent_prompt,
+            strip_suggestion=(side == "LEFT"),
         )
         dedup_key = (path, side, line, formatted_body)
         if dedup_key in seen_comments:
@@ -506,6 +745,7 @@ def evaluate_verified_results(
                     "confidence": confidence,
                     "status": "DROPPED",
                     "reason": "duplicate_comment",
+                    "summary": "중복 지적 제외",
                 }
             )
             continue
@@ -519,6 +759,7 @@ def evaluate_verified_results(
                     "path": path,
                     "line": line,
                     "side": side,
+                    "title": resolved_title,
                     "body": formatted_body,
                 },
             )
@@ -531,6 +772,7 @@ def evaluate_verified_results(
                 "confidence": confidence,
                 "status": "KEPT",
                 "reason": snapped_note,
+                "summary": resolved_title or snapped_note,
             }
         )
 
@@ -571,6 +813,8 @@ def _cmd_build_payloads(args: argparse.Namespace) -> int:
 
     kept: list[dict[str, Any]] = []
     unanchored: list[dict[str, Any]] = []
+    audit_rows: list[dict[str, Any]] = []
+    repo_dir = Path(args.repo_dir)
     if args.mode == "empty":
         if candidates_doc["candidates"]:
             raise ValueError("--mode empty requires candidates.json to have 0 candidates")
@@ -580,7 +824,6 @@ def _cmd_build_payloads(args: argparse.Namespace) -> int:
         verified_raw = json.loads(Path(args.verified).read_text(encoding="utf-8"))
         changed_lines = None
         if args.snap_diff:
-            repo_dir = Path(args.repo_dir)
             range_lines = _load_diff_changed_lines(args.range, repo_dir)
             if args.pr_range and args.pr_range != args.range:
                 pr_lines = _load_diff_changed_lines(args.pr_range, repo_dir)
@@ -599,6 +842,8 @@ def _cmd_build_payloads(args: argparse.Namespace) -> int:
     else:
         raise ValueError(f"unsupported mode: {args.mode}")
 
+    diff_stat = _load_diff_numstat_summary(args.range, repo_dir)
+
     counts = {tier: 0 for tier in POSTABLE_SEVERITIES}
     comments: list[dict[str, Any]] = []
     for entry in kept:
@@ -615,14 +860,26 @@ def _cmd_build_payloads(args: argparse.Namespace) -> int:
     review_payload: dict[str, Any] = {
         "commit_id": args.commit_sha,
         "event": "COMMENT",
-        "body": _build_review_body(candidates_doc["range_summary"], counts, unanchored),
+        "body": _build_review_body(
+            candidates_doc["range_summary"],
+            counts,
+            unanchored,
+            kept=kept,
+            checked_points=candidates_doc.get("checked_points", []),
+            audit_rows=audit_rows,
+            diff_stat=diff_stat,
+        ),
     }
     if comments:
         review_payload["comments"] = comments
 
     summary_payload = {
         "body": _build_summary_body(
-            candidates_doc["summary_markdown"], counts, unanchored_count=len(unanchored)
+            candidates_doc["summary_markdown"],
+            counts,
+            unanchored_count=len(unanchored),
+            commit_sha=args.commit_sha,
+            unanchored=unanchored,
         ),
     }
 

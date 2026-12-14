@@ -44,13 +44,21 @@ def make_candidate(
     }
 
 
-def make_candidates_doc(candidates, *, summary_markdown="## 변경 요약\n\n핵심 변경 설명입니다."):
-    return {
+def make_candidates_doc(
+    candidates,
+    *,
+    summary_markdown="## 변경 요약\n\n핵심 변경 설명입니다.",
+    checked_points=None,
+):
+    doc = {
         "summary_comment_id": "7674216797",
         "range_summary": "`origin/main...a1b2c3d` 범위(테스트 변경)",
         "summary_markdown": summary_markdown,
         "candidates": candidates,
     }
+    if checked_points is not None:
+        doc["checked_points"] = checked_points
+    return doc
 
 
 def make_verified_item(
@@ -63,7 +71,9 @@ def make_verified_item(
     drop_reason=None,
     path: str = "backend/src/Foo.java",
     line: int = 42,
+    title=None,
     comment_body: str = "빈 입력에서 NPE가 발생합니다.",
+    agent_prompt=None,
 ):
     default_checklist = {
         "in_diff": True,
@@ -74,7 +84,7 @@ def make_verified_item(
     }
     if checklist:
         default_checklist.update(checklist)
-    return {
+    item = {
         "id": cid,
         "verdict": verdict,
         "severity": severity,
@@ -85,6 +95,11 @@ def make_verified_item(
         "line": line,
         "comment_body": comment_body,
     }
+    if title is not None:
+        item["title"] = title
+    if agent_prompt is not None:
+        item["agent_prompt"] = agent_prompt
+    return item
 
 
 class ValidateCandidatesTest(unittest.TestCase):
@@ -210,6 +225,36 @@ class ValidateCandidatesTest(unittest.TestCase):
             saved = json.loads(cand_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["candidates"][0]["path"], "backend/src/Foo.java")
 
+    def test_validates_and_caps_checked_points(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            cand_path = p / "candidates.json"
+            points = [
+                "  **API 계약**: 일치 확인  ",
+                "**API 계약**: 일치 확인",
+                "",
+                "**보안**: 토큰 검증 확인",
+                "**성능**: N+1 없음",
+                "**CI**: 배선 확인",
+                "**영역 경계**: 준수",
+                "**초과 항목**: 잘려야 함",
+            ]
+            cand_path.write_text(
+                json.dumps(make_candidates_doc([], checked_points=points)),
+                encoding="utf-8",
+            )
+            self.assertEqual(rp.main(["validate-candidates", "--input", str(cand_path)]), 0)
+            saved = json.loads(cand_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(saved["checked_points"]), 5)
+            self.assertEqual(saved["checked_points"][0], "**API 계약**: 일치 확인")
+            self.assertNotIn("**초과 항목**: 잘려야 함", saved["checked_points"])
+
+            bad_path = p / "bad_checked.json"
+            bad_doc = make_candidates_doc([])
+            bad_doc["checked_points"] = "not-a-list"
+            bad_path.write_text(json.dumps(bad_doc), encoding="utf-8")
+            self.assertNotEqual(rp.main(["validate-candidates", "--input", str(bad_path)]), 0)
+
 
 class BuildPayloadsTest(unittest.TestCase):
     def test_empty_mode_generates_zero_issue_review_and_summary(self):
@@ -330,14 +375,25 @@ class BuildPayloadsTest(unittest.TestCase):
 
             review = json.loads((p / "review-payload.json").read_text(encoding="utf-8"))
             self.assertEqual(len(review["comments"]), 2)
-            # Sorted CRITICAL first, then HIGH; no double **[CRITICAL]** prefix
+            # Sorted CRITICAL first, then HIGH; legacy **[CRITICAL]** stripped cleanly
             self.assertEqual(review["comments"][0]["line"], 30)
-            self.assertEqual(review["comments"][0]["body"], "**[CRITICAL]** SQL 인젝션 위험")
+            self.assertEqual(
+                review["comments"][0]["body"],
+                "🔴 **CRITICAL** · 버그 — **Null pointer on empty input**\n\nSQL 인젝션 위험",
+            )
             self.assertEqual(review["comments"][1]["line"], 10)
-            self.assertTrue(review["comments"][1]["body"].startswith("**[HIGH]** "))
+            self.assertTrue(
+                review["comments"][1]["body"].startswith(
+                    "🟠 **HIGH** · 버그 — **Null pointer on empty input**\n\n"
+                )
+            )
             self.assertIn("# guard comment", review["comments"][1]["body"])
+            self.assertIn("### 🔴 인라인 지적 2건 (CRITICAL 1건, HIGH 1건)", review["body"])
+            self.assertIn("| 등급 | 위치 | 요약 |", review["body"])
+            self.assertIn("<details>\n<summary>교차 검증 상세 (후보 7건 · 반영 2건 · 기각 5건)</summary>", review["body"])
 
             summary = json.loads((p / "summary-payload.json").read_text(encoding="utf-8"))
+            self.assertIn("---\n🔴 **리뷰 결과** (`abcdefa`):", summary["body"])
             self.assertIn("CRITICAL 1건", summary["body"])
             self.assertIn("HIGH 1건", summary["body"])
 
@@ -637,6 +693,182 @@ class BuildPayloadsTest(unittest.TestCase):
             review = json.loads((repo / "review-payload.json").read_text(encoding="utf-8"))
             self.assertEqual(len(review["comments"]), 1)
             self.assertEqual(review["comments"][0]["line"], 5)
+
+    def test_inline_agent_prompt_dynamic_fence_and_readable_review_sections(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+            (repo / "backend").mkdir()
+            (repo / "frontend").mkdir()
+            (repo / "backend" / "Test.java").write_text("class Test {}\n", encoding="utf-8")
+            (repo / "frontend" / "Test.java").write_text("// dummy\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"],
+                cwd=repo,
+                check=True,
+            )
+            (repo / "backend" / "Test.java").write_text("class Test {\n  void a() {}\n}\n", encoding="utf-8")
+            (repo / "frontend" / "Test.java").write_text("// updated\n// line2\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "edit"],
+                cwd=repo,
+                check=True,
+            )
+            head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+            cands = [
+                make_candidate(
+                    "C1",
+                    category="rule",
+                    severity="MEDIUM",
+                    path="backend/Test.java",
+                    line=2,
+                    title="테스트 given/when/then 누락",
+                    rule_quote="given-when-then",
+                ),
+                make_candidate(
+                    "C2",
+                    category="security",
+                    severity="HIGH",
+                    path="frontend/Test.java",
+                    line=2,
+                    title="검증 | 파이프 포함 제목",
+                ),
+            ]
+            cand_path = repo / "candidates.json"
+            cand_path.write_text(
+                json.dumps(
+                    make_candidates_doc(
+                        cands,
+                        checked_points=["**API 계약**: 스키마 일치 확인", "**영역 경계**: 이상 없음"],
+                    )
+                ),
+                encoding="utf-8",
+            )
+            prompt_with_backticks = (
+                "Verify this finding against the current code before editing.\n"
+                "In `backend/Test.java` around line 2, wrap the block:\n"
+                "```java\n//given\n```"
+            )
+            ver_path = repo / "verified.json"
+            ver_path.write_text(
+                json.dumps(
+                    {
+                        "results": [
+                            make_verified_item(
+                                "C1",
+                                severity="MEDIUM",
+                                confidence=90,
+                                path="backend/Test.java",
+                                line=2,
+                                title="테스트 메서드에 given/when/then 주석 누락",
+                                comment_body="> `backend/docs/test/structure.md`: given-when-then 필수\n\n**수정 방향**: 주석을 추가하세요.",
+                                agent_prompt=prompt_with_backticks,
+                            ),
+                            make_verified_item(
+                                "C2",
+                                severity="HIGH",
+                                confidence=88,
+                                path="frontend/Test.java",
+                                line=2,
+                                comment_body="보안 검사가 빠져 있습니다.",
+                                agent_prompt="Verify and add the missing validation in `frontend/Test.java` line 2.",
+                            ),
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            code = rp.main(
+                [
+                    "build-payloads",
+                    "--mode",
+                    "verified",
+                    "--candidates",
+                    str(cand_path),
+                    "--verified",
+                    str(ver_path),
+                    "--commit-sha",
+                    head_sha,
+                    "--range",
+                    "HEAD~1..HEAD",
+                    "--out-dir",
+                    str(repo),
+                    "--repo-dir",
+                    str(repo),
+                    "--snap-diff",
+                ]
+            )
+            self.assertEqual(code, 0)
+            review = json.loads((repo / "review-payload.json").read_text(encoding="utf-8"))
+
+            # Diff stat, checked points, escaped pipe, and disambiguated duplicate basenames in table
+            self.assertIn("`backend` 1파일, `frontend` 1파일 (+5 / -2)", review["body"])
+            self.assertIn("**점검한 항목**\n- **API 계약**: 스키마 일치 확인\n- **영역 경계**: 이상 없음", review["body"])
+            self.assertIn("| 🟠 HIGH | `frontend/Test.java:2` | 검증 \\| 파이프 포함 제목 |", review["body"])
+            self.assertIn("| 🟡 MEDIUM | `backend/Test.java:2` | 테스트 메서드에 given/when/then 주석 누락 |", review["body"])
+
+            # Inline comment 0 (HIGH security) has standard ```text fence in collapsed <details>
+            c_high = review["comments"][0]["body"]
+            self.assertTrue(c_high.startswith("🟠 **HIGH** · 보안 — **검증 | 파이프 포함 제목**\n\n"))
+            self.assertIn("<details>\n<summary>🤖 Prompt for AI Agents</summary>\n\n```text\n", c_high)
+
+            # Inline comment 1 (MEDIUM rule) uses dynamic 4-backtick fence because prompt contains ```
+            c_med = review["comments"][1]["body"]
+            self.assertTrue(c_med.startswith("🟡 **MEDIUM** · 규칙 — **테스트 메서드에 given/when/then 주석 누락**\n\n"))
+            self.assertIn("<details>\n<summary>🤖 Prompt for AI Agents</summary>\n\n````text\n", c_med)
+            self.assertIn("\n````\n\n</details>", c_med)
+
+    def test_empty_mode_renders_diff_stat_and_checked_points(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+            (repo / "deploy").mkdir()
+            (repo / "deploy" / "deploy.sh").write_text("echo 1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init"],
+                cwd=repo,
+                check=True,
+            )
+            (repo / "deploy" / "deploy.sh").write_text("echo 1\necho 2\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "update"],
+                cwd=repo,
+                check=True,
+            )
+            head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+            cand_path = repo / "candidates.json"
+            cand_path.write_text(
+                json.dumps(make_candidates_doc([], checked_points=["**배포 안전성**: 웹훅 실패 시 롤백 중단 없음 확인"])),
+                encoding="utf-8",
+            )
+            code = rp.main(
+                [
+                    "build-payloads",
+                    "--mode",
+                    "empty",
+                    "--candidates",
+                    str(cand_path),
+                    "--commit-sha",
+                    head_sha,
+                    "--range",
+                    "HEAD~1..HEAD",
+                    "--out-dir",
+                    str(repo),
+                    "--repo-dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(code, 0)
+            review = json.loads((repo / "review-payload.json").read_text(encoding="utf-8"))
+            self.assertIn("### ✅ 발견된 지적 없음", review["body"])
+            self.assertIn("`deploy` 1파일 (+1 / -0)", review["body"])
+            self.assertIn("**점검한 항목**\n- **배포 안전성**: 웹훅 실패 시 롤백 중단 없음 확인", review["body"])
+            self.assertNotIn("교차 검증 상세", review["body"])
 
 
 if __name__ == "__main__":

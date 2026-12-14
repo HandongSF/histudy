@@ -71,7 +71,10 @@ Follow these steps precisely:
    {
      "summary_comment_id": "<resolved numeric SUMMARY_COMMENT_ID>",
      "range_summary": "`<short range>` 범위(<변경 핵심 한 구절>)",
-     "summary_markdown": "## 변경 요약\n\n<전체 PR 의사결정 중심 한국어 요약>",
+     "summary_markdown": "## 변경 요약\n\n<배경과 핵심 변화 2~3문장>\n\n**주요 결정**\n- <선택한 방식과 이유 1문장>\n\n**영향과 주의**\n- <배포·사용자·영역 간 영향 또는 미확인 위험 1문장>",
+     "checked_points": [
+       "**<점검 영역>**: <실제로 확인하고 이상 없음을 검증한 내용 한 줄>"
+     ],
      "candidates": [
        {
          "id": "C1",
@@ -93,10 +96,17 @@ Follow these steps precisely:
    ```
 
    Rules for `summary_markdown`:
-   - Summarize the **whole pull request** (not only `RANGE`) in Korean, centered on decisions: what changes and why, which approach it takes (and what alternatives it rules out, if stated), and user/deploy/cross-area impacts or risks.
+   - Summarize the **whole pull request** (not only `RANGE`) in Korean with a scannable fixed layout:
+     - `## 변경 요약`: 2–3 concise sentences on background and core change (avoid long walls of text).
+     - `**주요 결정**`: 2–4 short bullets (1 sentence each) covering the chosen approach and rejected alternatives if stated.
+     - `**영향과 주의**`: 1–3 short bullets on user/deploy/cross-area impacts or unverified risks (omit this section if none apply).
    - No code details: no file paths, line numbers, code snippets, or per-issue explanations.
    - **Do NOT include a `리뷰 결과` / thread count line** — `review_pipeline.py` appends the exact verified thread count deterministically.
    - Do NOT include `<!-- claude-review-summary -->` (added automatically by `review_pipeline.py`).
+
+   Rules for `checked_points`:
+   - Provide 2–4 concise Korean items (max 5) summarizing what the exploration subagents actually checked and found clean in `RANGE` (e.g., `**API 계약**: ...`, `**보안·예외 경로**: ...`, `**영역 경계·CI**: ...`).
+   - Only list aspects genuinely verified against the diff/codebase — never fabricate generic boilerplate checks.
 
 4. Branch on candidate count:
    - **If `candidates` is empty (`[]`)** — fast path (Step 2 will be skipped):

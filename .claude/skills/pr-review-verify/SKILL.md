@@ -55,7 +55,14 @@ Follow these steps precisely:
    - `confidence`: integer `0` to `100` (be calibrated: `review_pipeline.py` keeps confirmed `CRITICAL` issues at `>= 70` and `HIGH`/`MEDIUM` issues at `>= 80`. Whenever you are uncertain or rely on unproven runtime assumptions, set `verdict: "rejected"` and `verified_in_code: false` — do NOT mark an uncertain `CRITICAL` issue `"confirmed"` with confidence `70–79`!)
    - `drop_reason`: short explanation if rejected or uncertain, else `null`
    - `path` and `line` (new-file line changed in `RANGE`)
-   - `comment_body` (Korean): concise explanation of the issue, citing and linking any violated rule or code using exact format `https://github.com/REPO/blob/HEAD_SHA/path/to/file#Lstart-Lend` (with at least 1 line of context before and after). Include a committable ` ```suggestion ` block ONLY for small, self-contained 1–5 line fixes that completely resolve the issue; for larger fixes (6+ lines or multi-location changes), describe the fix in prose without a suggestion block. Do NOT include the `**[TIER]**` prefix (added deterministically by `review_pipeline.py`).
+   - `title` (Korean): concise 1-line headline summarizing the defect (used in the inline thread header and review summary table)
+   - `comment_body` (Korean): optimize for fast scanning by human reviewers:
+     - Start directly with the concise core explanation (1–2 sentences on what breaks or violates a rule and why). Do NOT repeat `title` or include a severity badge/`**[TIER]**` prefix (added deterministically by `review_pipeline.py`).
+     - When citing a rule, use a short blockquote (`> \`파일\`: 핵심 규칙 한 줄`). When listing 2+ affected methods/locations, use a short bullet list instead of comma-separated prose.
+     - **Never paste bare GitHub URLs** (GitHub renders giant duplicate code preview boxes). Do not link the exact file/line the inline comment is already anchored to; link other referenced files or rule docs using Markdown links `[filename#Lstart-Lend](https://github.com/REPO/blob/HEAD_SHA/path/to/file#Lstart-Lend)`.
+     - End with either a committable ` ```suggestion ` block (ONLY for small, self-contained 1–5 line fixes that completely resolve the issue) OR a 1-sentence `**수정 방향**: ...` guidance for larger/multi-location fixes.
+     - Do NOT include `<details>` or an AI agent prompt inside `comment_body` (rendered deterministically from `agent_prompt`).
+   - `agent_prompt` (English, `null` when `verdict` is `"rejected"`): a concise, self-contained 2–5 line English prompt for an AI coding agent to verify and fix the issue. State the exact file path(s), symbol/line context, concrete fix requirement, and relevant verification step; treat finding context neutrally (`Verify this finding against the current code before editing.`).
 
 3. Write `.review-context/verified.json` using the `Write` tool. **Include EVERY candidate ID from `CANDIDATES_PATH`** — never silently omit rejected or low-confidence candidates (filtering is performed deterministically in step 4 for auditability):
 
@@ -77,7 +84,9 @@ Follow these steps precisely:
          "drop_reason": null,
          "path": "relative/path/to/file",
          "line": 42,
-         "comment_body": "한국어 지적 본문"
+         "title": "한 줄 핵심 이슈 제목",
+         "comment_body": "구조화된 간결한 한국어 지적 본문",
+         "agent_prompt": "Verify this finding against the current code before editing.\nIn `relative/path/to/file` around line 42, ..."
        }
      ]
    }
