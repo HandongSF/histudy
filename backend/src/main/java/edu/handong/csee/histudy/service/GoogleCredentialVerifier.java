@@ -68,7 +68,8 @@ public class GoogleCredentialVerifier {
       if (!verifier.verify(token)) {
         throw new InvalidCredentialException();
       }
-    } catch (GeneralSecurityException e) {
+    } catch (GeneralSecurityException | RuntimeException e) {
+      // The library throws NullPointerException for tokens missing claims such as iat.
       throw new InvalidCredentialException();
     } catch (IOException e) {
       throw new UncheckedIOException("Failed to fetch Google public keys", e);
