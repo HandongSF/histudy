@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import edu.handong.csee.histudy.exception.InvalidCredentialException;
 import edu.handong.csee.histudy.exception.MissingTokenException;
 import edu.handong.csee.histudy.service.GoogleCredentialVerifier.GoogleIdentity;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
 class GoogleCredentialVerifierTest {
@@ -22,6 +24,25 @@ class GoogleCredentialVerifierTest {
         .isInstanceOf(InvalidCredentialException.class);
     assertThatThrownBy(() -> verifier.verify("e30.e30.c2ln"))
         .isInstanceOf(InvalidCredentialException.class);
+  }
+
+  @Test
+  void 발급시각이_없는_토큰은_거부한다() {
+    // Given
+    GoogleCredentialVerifier verifier = new GoogleCredentialVerifier(CLIENT_ID, false);
+    Base64.Encoder b64 = Base64.getUrlEncoder().withoutPadding();
+    String payload =
+        "{\"iss\":\"https://accounts.google.com\",\"aud\":\""
+            + CLIENT_ID
+            + "\",\"sub\":\"1\",\"exp\":4102444800}";
+    String token =
+        b64.encodeToString("{\"alg\":\"RS256\",\"kid\":\"x\"}".getBytes(StandardCharsets.UTF_8))
+            + "."
+            + b64.encodeToString(payload.getBytes(StandardCharsets.UTF_8))
+            + ".c2ln";
+
+    // When & Then
+    assertThatThrownBy(() -> verifier.verify(token)).isInstanceOf(InvalidCredentialException.class);
   }
 
   @Test
