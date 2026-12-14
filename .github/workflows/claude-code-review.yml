@@ -23,6 +23,9 @@ env:
   REVIEW_MARKER: '<!-- claude-review -->'
   # Starts the one PR comment that says "reviewing" during a run and holds the decision summary after.
   SUMMARY_MARKER: '<!-- claude-review-summary -->'
+  # Removes run_in_background from the subagent tool. These runs are non-interactive, so a review that
+  # backgrounded its subagents ended its turn without their results and never wrote candidates.json.
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
 
 jobs:
   claude-review:
