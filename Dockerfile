@@ -15,7 +15,7 @@ COPY frontend/ ./
 # Vite inlines VITE_* values into the bundle at build time. VITE_PUBLIC_URL must be
 # defined (index.html references it) but is empty when the app is served from "/".
 ARG VITE_PUBLIC_URL=
-ARG VITE_BACK_BASE_URL
+ARG VITE_BACK_BASE_URL=
 ARG VITE_BACK_FILE_BASE_URL
 ARG VITE_CLOUD_FRONT_BASE_URL
 ARG VITE_CLIENT_ID
