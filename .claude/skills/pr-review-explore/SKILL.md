@@ -45,15 +45,17 @@ Follow these steps precisely:
    - Run `git diff --name-only RANGE` and `git log <two-dot-range>` (replacing `...` with `..` in `RANGE`) to inspect the exact files and commits under review.
    - Collect the relevant rule file paths: always include root `AGENTS.md` and `.claude/skills/review/SKILL.md`, plus any `AGENTS.md` files in directories containing files modified in `RANGE` (e.g., `backend/AGENTS.md`, `frontend/AGENTS.md`).
 
-2. **REQUIRED — launch all 3 exploration subagents in parallel** to independently review the changes in `RANGE`. Do **not** skip, merge, or reduce these 3 subagents even when the diff is small. Pass each subagent the PR title, description, `RANGE` (and rule file paths for Agent 1):
+2. **REQUIRED — launch all 4 exploration subagents in parallel** to independently review the changes in `RANGE`. Do **not** skip, merge, or reduce these 4 subagents even when the diff is small. Pass each subagent the PR title, description, `RANGE` (and rule file paths for Agent 1):
 
    - **Agent 1 (`sonnet`, rule compliance):** Audit changes in `RANGE` for clear, unambiguous violations of the rule files collected in step 1. Only consider `AGENTS.md` files that share a path with the modified file or its parent directories (plus `.claude/skills/review/SKILL.md`). Quote the exact rule broken (`rule_quote`).
    - **Agent 2 (`opus`, diff-only bug scan):** Scan `git diff RANGE` for obvious, significant bugs without reading extra context. Flag only clear defects that can be validated directly from the diff.
    - **Agent 3 (`opus`, context-aware logic, security & contract review):** Inspect introduced code in `RANGE` together with surrounding codebase context for logic errors, security holes, broken backend/frontend/deploy contracts, or edge-case defects. Only look for issues within the changed code.
+   - **Agent 4 (`sonnet`, silent failures; adapted from `pr-review-toolkit`'s `silent-failure-hunter`):** Find every error-handling site added or changed in `RANGE` (catch blocks, `Optional`/null fallbacks, `.catch`/`onError`/`try` in the frontend, `|| true`, `2>/dev/null`, missing `set -e`/`pipefail`, `continue-on-error` in scripts and workflows) and read enough surrounding code to see where the error goes. Flag a site only when a realistic failure (I/O, network, DB, external API, parsing, a failed command) is swallowed so that the caller, user, or operator gets a success-looking result or loses the error with no log and no rethrow: e.g. an empty or log-less catch, a catch of a broad type that also hides unrelated errors, returning `null`/an empty value/a default that callers treat as success, a script step whose failure no longer fails the job. Use category `error`. In `trigger_condition`, name the concrete failure that gets hidden and what the caller sees instead. Do not flag: log wording or log level, user-facing message wording, catch-and-rethrow or catch-and-wrap, fallbacks a comment or the PR description says are intended, and test code.
 
    **CRITICAL: We only want HIGH SIGNAL candidates.** Flag issues where:
    - The code will fail to compile or parse (syntax errors, type errors, missing imports, unresolved references)
    - The code will definitely produce wrong results regardless of inputs (clear logic errors)
+   - A realistic failure in the changed code is swallowed and reported as success (Agent 4; the failure itself is the trigger, not a speculative input)
    - Clear, unambiguous rule violations where you can quote the exact rule being broken
 
    Do NOT flag (false positives):
@@ -78,7 +80,7 @@ Follow these steps precisely:
      "candidates": [
        {
          "id": "C1",
-         "category": "bug | logic | security | rule",
+         "category": "bug | logic | security | error | rule",
          "severity": "CRITICAL | HIGH | MEDIUM | LOW",
          "path": "relative/path/to/file",
          "line": 42,

@@ -165,6 +165,26 @@ class ValidateCandidatesTest(unittest.TestCase):
             ids = [c["id"] for c in saved["candidates"]]
             self.assertEqual(ids, ["C4", "C5", "C1"])
 
+    def test_accepts_error_category_and_labels_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "error.json"
+            f.write_text(
+                json.dumps(make_candidates_doc([make_candidate("C1", category="error")])),
+                encoding="utf-8",
+            )
+            self.assertEqual(rp.main(["validate-candidates", "--input", str(f)]), 0)
+        body = rp._format_comment_body("MEDIUM", "예외를 삼킵니다.", category="error", title="실패를 성공으로 반환")
+        self.assertIn("🟡 **MEDIUM** · 예외 처리 — **실패를 성공으로 반환**", body)
+
+    def test_rejects_unknown_category(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "unknown.json"
+            f.write_text(
+                json.dumps(make_candidates_doc([make_candidate("C1", category="style")])),
+                encoding="utf-8",
+            )
+            self.assertNotEqual(rp.main(["validate-candidates", "--input", str(f)]), 0)
+
     def test_rejects_missing_evidence_or_rule_quote(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
