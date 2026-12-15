@@ -40,6 +40,87 @@ current() { cat "$releases/CURRENT" 2>/dev/null || true; }
 # compose.dev.yml의 ./live가 COMPOSE_FILE의 위치와 관계없이 이 폴더의 live/(LIVE_JAR)를 가리키게 한다.
 compose() { docker compose --project-directory "$base" -f "$COMPOSE_FILE" "$@"; }
 
+json_escape() {
+  shopt -u patsub_replacement 2>/dev/null || true
+  local s=${1:-}
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\r'/\\r}
+  s=${s//$'\t'/\\t}
+  printf '%s' "$s"
+}
+
+is_git_ref() {
+  [[ ${1:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || ${1:-} =~ ^[0-9a-f]{7,40}$ ]]
+}
+
+# $1=from_ref, $2=to_ref (최신 커밋순 최대 10건, 초과 시 … 외 N건)
+format_commits() {
+  local total line out=""
+  total=$(git -C "$base" rev-list --count "$1..$2" 2>/dev/null) || return 0
+  [ "${total:-0}" -gt 0 ] || return 0
+  while IFS= read -r line; do
+    line=${line%"${line##*[![:space:]]}"}
+    [ -n "$line" ] || continue
+    if [ -n "$out" ]; then out+=$'\n'; fi
+    out+="- $line"
+  done < <(git -C "$base" log -n 10 --format='%<(100,trunc)%s' "$1..$2" 2>/dev/null | tr -d '\000-\010\013\014\016-\037')
+  [ -n "$out" ] || return 0
+  if [ "$total" -gt 10 ]; then
+    out+=$'\n'"… 외 $((total - 10))건"
+  fi
+  printf '%s' "$out"
+  return 0
+}
+
+# $1=prev, $2=target, $3=deploy|auto_rollback|critical
+commit_summary() {
+  local prev=${1:-} target=${2:-} ctx=${3:-deploy} commits=""
+  is_git_ref "$prev" && is_git_ref "$target" && [ "$prev" != "$target" ] || return 0
+  git -C "$base" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  if ! git -C "$base" rev-parse --verify --quiet "$prev^{commit}" >/dev/null 2>&1 \
+     || ! git -C "$base" rev-parse --verify --quiet "$target^{commit}" >/dev/null 2>&1; then
+    GIT_TERMINAL_PROMPT=0 git -C "$base" -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 \
+      fetch --quiet --tags --no-recurse-submodules origin >/dev/null 2>&1 || true
+  fi
+  git -C "$base" rev-parse --verify --quiet "$prev^{commit}" >/dev/null 2>&1 || return 0
+  git -C "$base" rev-parse --verify --quiet "$target^{commit}" >/dev/null 2>&1 || return 0
+  case $ctx in
+    deploy)
+      commits=$(format_commits "$prev" "$target")
+      if [ -n "$commits" ]; then
+        printf '%s' "$commits"
+      else
+        commits=$(format_commits "$target" "$prev")
+        [ -z "$commits" ] || printf '**되돌린 변경**\n%s' "$commits"
+      fi ;;
+    auto_rollback)
+      commits=$(format_commits "$prev" "$target")
+      if [ -n "$commits" ]; then
+        printf '**되돌린 변경**\n%s' "$commits"
+      else
+        commits=$(format_commits "$target" "$prev")
+        [ -z "$commits" ] || printf '**시도한 롤백 변경**\n%s' "$commits"
+      fi ;;
+    critical)
+      commits=$(format_commits "$prev" "$target")
+      [ -n "$commits" ] || commits=$(format_commits "$target" "$prev")
+      [ -z "$commits" ] || printf '**시도한 변경**\n%s' "$commits" ;;
+  esac
+  return 0
+}
+
+join_blocks() {
+  local out="" b
+  for b in "$@"; do
+    [ -n "$b" ] || continue
+    if [ -n "$out" ]; then out+=$'\n\n'; fi
+    out+="$b"
+  done
+  printf '%s' "$out"
+}
+
 release_url() {
   if [[ $CHANNEL = prod && ${1:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "$releases_url/tag/$1"
@@ -47,18 +128,22 @@ release_url() {
   return 0
 }
 
-# $1=color(10진), $2=title, $3=url(빈 값이면 생략), $4=description(JSON \n 포함 가능)
+# $1=color(10진), $2=title, $3=url(빈 값이면 생략), $4=description(실제 개행 포함 가능)
 notify_discord() {
   [ -n "$DISCORD_WEBHOOK_URL" ] || return 0
   if ! [[ $DISCORD_WEBHOOK_URL =~ $discord_url_re ]]; then
     log "WARN: DISCORD_WEBHOOK_URL 형식이 올바르지 않아 알림을 건너뜀"
     return 0
   fi
-  local url_part="" desc_part="" ts payload code rc=0
+  local title_esc desc_esc url_part="" desc_part="" ts payload code rc=0
+  title_esc=$(json_escape "$2")
   [ -z "${3:-}" ] || url_part="\"url\":\"$3\","
-  [ -z "${4:-}" ] || desc_part="\"description\":\"$4\","
+  if [ -n "${4:-}" ]; then
+    desc_esc=$(json_escape "$4")
+    desc_part="\"description\":\"$desc_esc\","
+  fi
   ts=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null) || ts=""
-  payload="{\"username\":\"HIStudy\",\"embeds\":[{\"title\":\"$2\",${url_part}${desc_part}\"color\":$1${ts:+,\"timestamp\":\"$ts\"}}]}"
+  payload="{\"username\":\"HIStudy\",\"embeds\":[{\"title\":\"$title_esc\",${url_part}${desc_part}\"color\":$1${ts:+,\"timestamp\":\"$ts\"}}]}"
   code=$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' \
     -H 'Content-Type: application/json' \
     --data-raw "$payload" \
@@ -202,7 +287,7 @@ release_exists() {
 latest_url() { [ "$CHANNEL" = prod ] && echo "$releases_url/latest/download" || echo "$releases_url/download/dev"; }
 
 switch_to() {   # $1 = releases 안의 버전 이름
-  local prev prefix="" url ver_desc=""
+  local prev prefix="" url ver_desc="" commits="" desc
   prev=$(current)
   [ "$1" != "$prev" ] || { log "이미 $1 실행 중"; return 0; }
   if [ "$RESTART" = systemd ] && [ "$(prop MainPID)" = 0 ]; then
@@ -217,28 +302,42 @@ switch_to() {   # $1 = releases 안의 버전 이름
     echo "$1" > "$releases/CURRENT"
     if [ -n "$prev" ]; then echo "$prev" > "$releases/PREVIOUS"; fi
     prune; log "배포 완료: $1"
+    [ -z "$DISCORD_WEBHOOK_URL" ] || commits=$(commit_summary "$prev" "$1" deploy)
     case ${mode:-} in
-      --poll|--resume) notify_discord 3066993 "${prefix}$1 배포 완료" "$url" "$ver_desc" ;;
-      --rollback) notify_discord 15105570 "${prefix}$1 수동 롤백" "$url" "${ver_desc:+$ver_desc\\n}자동 배포 보류 중" ;;
-      *) notify_discord 3447003 "${prefix}$1 수동 배포" "$url" "${ver_desc:+$ver_desc\\n}자동 배포 보류 중" ;;
+      --poll|--resume)
+        desc=$(join_blocks "$ver_desc" "$commits")
+        notify_discord 3066993 "${prefix}$1 배포 완료" "$url" "$desc" ;;
+      --rollback)
+        desc=$(join_blocks "$ver_desc" "$commits" "자동 배포 보류 중")
+        notify_discord 15105570 "${prefix}$1 수동 롤백" "$url" "$desc" ;;
+      *)
+        desc=$(join_blocks "$ver_desc" "$commits" "자동 배포 보류 중")
+        notify_discord 3447003 "${prefix}$1 수동 배포" "$url" "$desc" ;;
     esac
   else
     # 복구가 도중에 끊겨도 같은 버전을 다음 주기에 또 시도하지 않게 먼저 보류한다.
     touch "$hold"
     if [ -z "$prev" ]; then
-      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "헬스체크 실패, 되돌릴 이전 버전 없음\\n자동 배포 보류 중 · **즉시 서버 확인 필요**"
+      desc=$(join_blocks "헬스체크 실패, 되돌릴 이전 버전 없음" "자동 배포 보류 중 · **즉시 서버 확인 필요**")
+      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "$desc"
       die "헬스체크 실패, 되돌릴 이전 버전 없음. 자동 배포를 보류함"
     fi
     log "헬스체크 실패 → $prev 로 롤백"
     if ! activate "$releases/$prev.jar"; then
-      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "$prev jar를 되돌려 놓지 못함\\n자동 배포 보류 중 · **즉시 서버 확인 필요**"
+      [ -z "$DISCORD_WEBHOOK_URL" ] || commits=$(commit_summary "$prev" "$1" critical)
+      desc=$(join_blocks "$prev jar를 되돌려 놓지 못함" "$commits" "자동 배포 보류 중 · **즉시 서버 확인 필요**")
+      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "$desc"
       die "$prev jar를 되돌려 놓지 못함(디스크 공간 등). 자동 배포를 보류함. 즉시 서버 확인 필요"
     fi
     if ! restart_and_check; then
-      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "롤백 후에도 기동 실패\\n자동 배포 보류 중 · **즉시 서버 확인 필요**"
+      [ -z "$DISCORD_WEBHOOK_URL" ] || commits=$(commit_summary "$prev" "$1" critical)
+      desc=$(join_blocks "롤백 후에도 기동 실패" "$commits" "자동 배포 보류 중 · **즉시 서버 확인 필요**")
+      notify_discord 15548997 "${prefix}$1 배포/롤백 실패" "$url" "$desc"
       die "롤백 후에도 기동 실패. 자동 배포를 보류함. 즉시 서버 로그 확인 필요"
     fi
-    notify_discord 15105570 "${prefix}$1 배포 실패 → $prev 자동 롤백" "$url" "헬스체크 실패로 복구됨\\n자동 배포 보류 중"
+    [ -z "$DISCORD_WEBHOOK_URL" ] || commits=$(commit_summary "$prev" "$1" auto_rollback)
+    desc=$(join_blocks "헬스체크 실패로 복구됨" "$commits" "자동 배포 보류 중")
+    notify_discord 15105570 "${prefix}$1 배포 실패 → $prev 자동 롤백" "$url" "$desc"
     die "배포 실패, $prev 로 복구하고 자동 배포를 보류함 (원인 수정 후 --resume)"
   fi
 }
