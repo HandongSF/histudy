@@ -31,7 +31,7 @@ Follow these steps precisely:
 
 1. Read `CANDIDATES_PATH` (using `Read`) and run `gh pr view PR --repo REPO --json title,body` in its own Bash call to obtain the PR title and author intent.
 
-2. **REQUIRED — launch parallel validation subagents for every candidate** in `candidates` (do not skip validation, even for a single candidate). Use `opus` subagents for `bug`, `logic`, and `security` candidates, and `sonnet` subagents for `rule` candidates.
+2. **REQUIRED — launch parallel validation subagents for every candidate** in `candidates` (do not skip validation, even for a single candidate). Use `opus` subagents for `bug`, `logic`, `security`, and `error` candidates, and `sonnet` subagents for `rule` candidates.
 
    Give each validation subagent:
    - The PR title and description

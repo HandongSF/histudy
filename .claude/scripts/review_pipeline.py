@@ -14,11 +14,12 @@ from typing import Any
 REVIEW_MARKER = "<!-- claude-review -->"
 SUMMARY_MARKER = "<!-- claude-review-summary -->"
 
-VALID_CATEGORIES = {"bug", "logic", "security", "rule"}
+VALID_CATEGORIES = {"bug", "logic", "security", "error", "rule"}
 CATEGORY_LABELS = {
     "bug": "버그",
     "logic": "로직",
     "security": "보안",
+    "error": "예외 처리",
     "rule": "규칙",
 }
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
