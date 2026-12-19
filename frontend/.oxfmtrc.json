@@ -1,0 +1,13 @@
+{
+   "$schema": "./node_modules/oxfmt/configuration_schema.json",
+   "printWidth": 120,
+   "tabWidth": 3,
+   "useTabs": false,
+   "semi": true,
+   "singleQuote": true,
+   "trailingComma": "all",
+   "bracketSpacing": true,
+   "arrowParens": "always",
+   "sortPackageJson": false,
+   "ignorePatterns": ["build", "coverage", "dist", "pnpm-lock.yaml", "playwright-report", "test-results"]
+}

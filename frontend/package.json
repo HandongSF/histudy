@@ -79,9 +79,9 @@
       "test": "playwright test",
       "typecheck": "tsc --noEmit",
       "lint": "oxlint",
-      "format": "prettier --write .",
-      "format:check": "prettier --check .",
-      "verify": "tsc --noEmit && oxlint && prettier --check ."
+      "format": "oxfmt",
+      "format:check": "oxfmt --check",
+      "verify": "tsc --noEmit && oxlint && oxfmt --check"
    },
    "browserslist": {
       "production": [
@@ -102,9 +102,9 @@
       "@types/react": "^19.1.8",
       "@types/react-dom": "^19.1.6",
       "@vitejs/plugin-react": "^4.2.1",
+      "oxfmt": "0.83.0",
       "oxlint": "1.98.0",
       "oxlint-tsgolint": "7.1.2000",
-      "prettier": "3.10.2",
       "tw-animate-css": "^1.3.4",
       "typescript": "^7.1.2",
       "vite": "^5.4.20",
