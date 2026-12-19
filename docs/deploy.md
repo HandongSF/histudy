@@ -160,7 +160,7 @@ docker cp histudy-jar:/project/build/libs/. ./out/ && docker rm histudy-jar
 |---|---|
 | `Detect changes` | base(PR base 또는 머지 큐 base)와 비교해 `backend/`, `frontend/` 변경 여부 판정. `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `ci.yml`이 바뀌면 둘 다, 수동 실행은 항상 둘 다 검사 |
 | `Backend check` | (백엔드 변경 시) `./gradlew clean check`: 컴파일(경고는 오류, Error Prone), google-java-format 검사, 테스트 |
-| `Frontend check` | (프런트엔드 변경 시) `pnpm verify`(TS 7 타입 체크, oxlint, Prettier 검사)와 빌드 |
+| `Frontend check` | (프런트엔드 변경 시) `pnpm verify`(TS 7 타입 체크, oxlint, oxfmt 포맷 검사)와 빌드 |
 | `Deploy script check` | (항상) `shellcheck -S warning deploy/deploy.sh`, `docker compose -f deploy/compose.dev.yml config -q` |
 | `ci-gate` | 위 잡 중 실패가 있으면 실패(건너뛴 잡은 통과). `main` 규칙셋의 필수 체크입니다 |
 
