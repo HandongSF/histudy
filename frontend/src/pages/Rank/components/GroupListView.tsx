@@ -9,23 +9,44 @@ interface GroupListViewProps {
 export function GroupListView({ studyGroups }: GroupListViewProps) {
    return (
       <div className="rounded-lg border bg-card overflow-hidden">
-         <div className="overflow-x-auto">
+         <div
+            tabIndex={0}
+            role="region"
+            aria-label="스터디 랭킹 목록"
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+         >
             <table className="w-full">
+               <caption className="sr-only">스터디 그룹 랭킹</caption>
                <thead>
                   <tr className="bg-muted/50 border-b border-border">
-                     <th className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-16">
+                     <th
+                        scope="col"
+                        className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-16"
+                     >
                         순위
                      </th>
-                     <th className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-28">
+                     <th
+                        scope="col"
+                        className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-28"
+                     >
                         그룹
                      </th>
-                     <th className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-28">
+                     <th
+                        scope="col"
+                        className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-28"
+                     >
                         레포트
                      </th>
-                     <th className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-28">
+                     <th
+                        scope="col"
+                        className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider w-28"
+                     >
                         스터디 시간
                      </th>
-                     <th className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider">
+                     <th
+                        scope="col"
+                        className="h-12 px-4 text-left align-middle text-xs font-medium text-muted-foreground tracking-wider"
+                     >
                         팀원
                      </th>
                   </tr>

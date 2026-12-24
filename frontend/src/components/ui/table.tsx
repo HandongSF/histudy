@@ -2,9 +2,26 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+interface TableProps extends React.ComponentProps<'table'> {
+   containerLabel?: string;
+   containerLabelledBy?: string;
+}
+
+function Table({ className, containerLabel, containerLabelledBy, ...props }: TableProps) {
+   const isLabeledRegion = Boolean(containerLabel || containerLabelledBy);
    return (
-      <div data-slot="table-container" className="relative w-full overflow-x-auto">
+      <div
+         data-slot="table-container"
+         className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
+         {...(isLabeledRegion
+            ? {
+                 tabIndex: 0,
+                 role: 'region',
+                 'aria-label': containerLabel,
+                 'aria-labelledby': containerLabelledBy,
+              }
+            : {})}
+      >
          <table data-slot="table" className={cn('w-full caption-bottom text-sm', className)} {...props} />
       </div>
    );
@@ -38,10 +55,11 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
    );
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
+function TableHead({ className, scope = 'col', ...props }: React.ComponentProps<'th'>) {
    return (
       <th
          data-slot="table-head"
+         scope={scope}
          className={cn(
             'text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
             className,

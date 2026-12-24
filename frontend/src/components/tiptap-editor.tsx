@@ -55,67 +55,79 @@ const MenuBar = ({ editor }: { editor: Editor }) => {
    }
 
    return (
-      <div className="flex flex-wrap items-center gap-1 border-b p-2">
+      <div role="toolbar" aria-label="텍스트 서식 도구" className="flex flex-wrap items-center gap-1 border-b p-2">
          <div className="flex items-center gap-1">
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="굵게"
+               aria-pressed={editor.isActive('bold')}
                onClick={() => editor.chain().focus().toggleBold().run()}
                disabled={!editor.can().chain().focus().toggleBold().run()}
                className={editor.isActive('bold') ? 'bg-accent' : ''}
             >
-               <BoldIcon className="h-4 w-4" />
+               <BoldIcon aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="기울임"
+               aria-pressed={editor.isActive('italic')}
                onClick={() => editor.chain().focus().toggleItalic().run()}
                disabled={!editor.can().chain().focus().toggleItalic().run()}
                className={editor.isActive('italic') ? 'bg-accent' : ''}
             >
-               <ItalicIcon className="h-4 w-4" />
+               <ItalicIcon aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="밑줄"
+               aria-pressed={editor.isActive('underline')}
                onClick={() => editor.chain().focus().toggleUnderline().run()}
                disabled={!editor.can().chain().focus().toggleUnderline().run()}
                className={editor.isActive('underline') ? 'bg-accent' : ''}
             >
-               <UnderlineIcon className="h-4 w-4" />
+               <UnderlineIcon aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="취소선"
+               aria-pressed={editor.isActive('strike')}
                onClick={() => editor.chain().focus().toggleStrike().run()}
                disabled={!editor.can().chain().focus().toggleStrike().run()}
                className={editor.isActive('strike') ? 'bg-accent' : ''}
             >
-               <Strikethrough className="h-4 w-4" />
+               <Strikethrough aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="형광펜"
+               aria-pressed={editor.isActive('highlight')}
                onClick={() => editor.chain().focus().toggleHighlight().run()}
                disabled={!editor.can().chain().focus().toggleHighlight().run()}
                className={editor.isActive('highlight') ? 'bg-accent' : ''}
             >
-               <Highlighter className="h-4 w-4" />
+               <Highlighter aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="코드 블록"
+               aria-pressed={editor.isActive('codeBlock')}
                onClick={() => editor.chain().focus().toggleCodeBlock().run()}
                disabled={!editor.can().chain().focus().toggleCodeBlock().run()}
                className={editor.isActive('codeBlock') ? 'bg-accent' : ''}
             >
-               <Code className="h-4 w-4" />
+               <Code aria-hidden="true" className="h-4 w-4" />
             </Button>
          </div>
 
@@ -124,64 +136,78 @@ const MenuBar = ({ editor }: { editor: Editor }) => {
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="제목 1"
+               aria-pressed={editor.isActive('heading', { level: 1 })}
                onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
                className={editor.isActive('heading', { level: 1 }) ? 'bg-accent' : ''}
             >
-               <Heading1 className="h-4 w-4" />
+               <Heading1 aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="제목 2"
+               aria-pressed={editor.isActive('heading', { level: 2 })}
                onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                className={editor.isActive('heading', { level: 2 }) ? 'bg-accent' : ''}
             >
-               <Heading2 className="h-4 w-4" />
+               <Heading2 aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="제목 3"
+               aria-pressed={editor.isActive('heading', { level: 3 })}
                onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
                className={editor.isActive('heading', { level: 3 }) ? 'bg-accent' : ''}
             >
-               <Heading3 className="h-4 w-4" />
+               <Heading3 aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="제목 4"
+               aria-pressed={editor.isActive('heading', { level: 4 })}
                onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
                className={editor.isActive('heading', { level: 4 }) ? 'bg-accent' : ''}
             >
-               <Heading4 className="h-4 w-4" />
+               <Heading4 aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="인용구"
+               aria-pressed={editor.isActive('blockquote')}
                onClick={() => editor.chain().focus().toggleBlockquote().run()}
                className={editor.isActive('blockquote') ? 'bg-accent' : ''}
             >
-               <Quote className="h-4 w-4" />
+               <Quote aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="글머리 기호 목록"
+               aria-pressed={editor.isActive('bulletList')}
                onClick={() => editor.chain().focus().toggleBulletList().run()}
                className={editor.isActive('bulletList') ? 'bg-accent' : ''}
             >
-               <List className="h-4 w-4" />
+               <List aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="번호 매기기 목록"
+               aria-pressed={editor.isActive('orderedList')}
                onClick={() => editor.chain().focus().toggleOrderedList().run()}
                className={editor.isActive('orderedList') ? 'bg-accent' : ''}
             >
-               <ListOrdered className="h-4 w-4" />
+               <ListOrdered aria-hidden="true" className="h-4 w-4" />
             </Button>
          </div>
 
@@ -190,6 +216,8 @@ const MenuBar = ({ editor }: { editor: Editor }) => {
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="위 첨자"
+               aria-pressed={editor.isActive('superscript')}
                onClick={() => editor.chain().focus().toggleSuperscript().run()}
                className={editor.isActive('superscript') ? 'bg-accent' : ''}
             >
@@ -199,6 +227,8 @@ const MenuBar = ({ editor }: { editor: Editor }) => {
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="아래 첨자"
+               aria-pressed={editor.isActive('subscript')}
                onClick={() => editor.chain().focus().toggleSubscript().run()}
                className={editor.isActive('subscript') ? 'bg-accent' : ''}
             >
@@ -211,55 +241,65 @@ const MenuBar = ({ editor }: { editor: Editor }) => {
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="왼쪽 정렬"
+               aria-pressed={editor.isActive({ textAlign: 'left' })}
                onClick={() => editor.chain().focus().setTextAlign('left').run()}
                className={editor.isActive({ textAlign: 'left' }) ? 'bg-accent' : ''}
             >
-               <AlignLeft className="h-4 w-4" />
+               <AlignLeft aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="가운데 정렬"
+               aria-pressed={editor.isActive({ textAlign: 'center' })}
                onClick={() => editor.chain().focus().setTextAlign('center').run()}
                className={editor.isActive({ textAlign: 'center' }) ? 'bg-accent' : ''}
             >
-               <AlignCenter className="h-4 w-4" />
+               <AlignCenter aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="오른쪽 정렬"
+               aria-pressed={editor.isActive({ textAlign: 'right' })}
                onClick={() => editor.chain().focus().setTextAlign('right').run()}
                className={editor.isActive({ textAlign: 'right' }) ? 'bg-accent' : ''}
             >
-               <AlignRight className="h-4 w-4" />
+               <AlignRight aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="양쪽 정렬"
+               aria-pressed={editor.isActive({ textAlign: 'justify' })}
                onClick={() => editor.chain().focus().setTextAlign('justify').run()}
                className={editor.isActive({ textAlign: 'justify' }) ? 'bg-accent' : ''}
             >
-               <AlignJustify className="h-4 w-4" />
+               <AlignJustify aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="실행 취소"
                onClick={() => editor.chain().focus().undo().run()}
                disabled={!editor.can().chain().focus().undo().run()}
             >
-               <Undo className="h-4 w-4" />
+               <Undo aria-hidden="true" className="h-4 w-4" />
             </Button>
             <Button
                type="button"
                size="icon"
                variant="ghost"
+               aria-label="다시 실행"
                onClick={() => editor.chain().focus().redo().run()}
                disabled={!editor.can().chain().focus().redo().run()}
             >
-               <Redo className="h-4 w-4" />
+               <Redo aria-hidden="true" className="h-4 w-4" />
             </Button>
          </div>
       </div>

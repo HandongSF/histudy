@@ -1,4 +1,5 @@
 import { getSemester, patchCurrentSemester, postSemester } from '@/apis/semester';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { WaveLoading } from '@/components/WaveLoading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,7 @@ export default function ManageSemesterPage() {
    const [semester, setSemester] = useState<SemesterType>('SPRING');
 
    const [isCreating, setIsCreating] = useState(false);
+   const [pendingActivateTermId, setPendingActivateTermId] = useState<number | null>(null);
 
    const getSemesterLabel = (semester: SemesterType) => {
       const labels = {
@@ -57,12 +59,14 @@ export default function ManageSemesterPage() {
       setIsCreating(false);
    };
 
-   const handleActivate = async (accademyTermId: number) => {
-      if (!confirm('현재 학기로 설정하시겠습니까?')) {
+   const handleConfirmActivate = async () => {
+      if (pendingActivateTermId === null) {
          return;
       }
+      const termId = pendingActivateTermId;
+      setPendingActivateTermId(null);
       try {
-         await setCurrentSemester(accademyTermId);
+         await setCurrentSemester(termId);
          toast.success('현재 설정 학기가 변경되었습니다.');
          void semestersRefetch();
       } catch (error) {
@@ -148,7 +152,7 @@ export default function ManageSemesterPage() {
                <TableHeader>
                   <TableRow>
                      <TableHead className="w-[100px] px-5">상태</TableHead>
-                     <TableHead className="w-[100px">연도</TableHead>
+                     <TableHead className="w-[100px]">연도</TableHead>
                      <TableHead>학기</TableHead>
                      <TableHead>설정</TableHead>
                   </TableRow>
@@ -166,7 +170,7 @@ export default function ManageSemesterPage() {
                               <Button
                                  variant="outline"
                                  size="sm"
-                                 onClick={() => handleActivate(semester.academicTermId)}
+                                 onClick={() => setPendingActivateTermId(semester.academicTermId)}
                               >
                                  현재 학기로 설정
                               </Button>
@@ -177,6 +181,17 @@ export default function ManageSemesterPage() {
                </TableBody>
             </Table>
          </Card>
+
+         <ConfirmDialog
+            open={pendingActivateTermId !== null}
+            onOpenChange={(open) => {
+               if (!open) setPendingActivateTermId(null);
+            }}
+            title="현재 학기 변경"
+            description="현재 학기로 설정하시겠습니까?"
+            confirmText="설정"
+            onConfirm={handleConfirmActivate}
+         />
       </div>
    );
 }

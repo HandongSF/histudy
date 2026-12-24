@@ -112,7 +112,7 @@ export function StepReviewSubmit({ applicationData, onUpdateCoursesOrder }: Step
                            className="flex items-center space-x-3 p-3 bg-secondary rounded-lg shadow-sm"
                         >
                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={'/img/profile.png'} alt={friend.name} />
+                              <AvatarImage src="/img/default-profile.jpg" alt={friend.name} />
                               <AvatarFallback>{friend.name.substring(0, 1)}</AvatarFallback>
                            </Avatar>
                            <div>

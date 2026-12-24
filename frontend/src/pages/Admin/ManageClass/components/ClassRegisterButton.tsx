@@ -1,22 +1,40 @@
 import { importCourses } from '@/apis/course';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { formatApiErrorMessage } from '@/utils/apiError';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 type Refetch = (options?: { throwOnError?: boolean }) => unknown;
 
 export default function ClassRegisterButton({ refetch }: { refetch: Refetch }) {
    const fileRef = useRef<HTMLInputElement>(null);
-   const handleChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+   const [pendingFile, setPendingFile] = useState<File | null>(null);
+   const [isUploading, setIsUploading] = useState(false);
+
+   const resetFileInput = () => {
+      if (fileRef.current) {
+         fileRef.current.value = '';
+      }
+   };
+
+   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       event.preventDefault();
 
       const file = event.target.files?.[0];
       if (!file) return;
 
-      try {
-         if (!window.confirm('예시 행을 삭제했는지 확인했습니다. 해당 파일을 등록하시겠습니까?')) return;
+      setPendingFile(file);
+   };
 
+   const handleConfirmUpload = async () => {
+      if (!pendingFile) return;
+
+      const file = pendingFile;
+      setPendingFile(null);
+      setIsUploading(true);
+
+      try {
          const formData = new FormData();
          formData.append('file', file);
 
@@ -31,9 +49,15 @@ export default function ClassRegisterButton({ refetch }: { refetch: Refetch }) {
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '수업 목록 업로드에 실패했습니다.'));
       } finally {
-         if (fileRef.current) {
-            fileRef.current.value = '';
-         }
+         setIsUploading(false);
+         resetFileInput();
+      }
+   };
+
+   const handleDialogOpenChange = (open: boolean) => {
+      if (!open) {
+         setPendingFile(null);
+         resetFileInput();
       }
    };
 
@@ -41,6 +65,7 @@ export default function ClassRegisterButton({ refetch }: { refetch: Refetch }) {
       if (!fileRef.current) return;
       fileRef.current.click();
    };
+
    return (
       <>
          <input
@@ -50,7 +75,18 @@ export default function ClassRegisterButton({ refetch }: { refetch: Refetch }) {
             accept=".csv,text/csv,application/vnd.ms-excel"
             onChange={handleChange}
          />
-         <Button onClick={handleClick}>수업 목록 불러오기</Button>
+         <Button type="button" onClick={handleClick} disabled={isUploading}>
+            수업 목록 불러오기
+         </Button>
+         <ConfirmDialog
+            open={pendingFile !== null}
+            onOpenChange={handleDialogOpenChange}
+            title="수업 목록 등록"
+            description="예시 행을 삭제했는지 확인했습니다. 해당 파일을 등록하시겠습니까?"
+            confirmText="등록"
+            isPending={isUploading}
+            onConfirm={handleConfirmUpload}
+         />
       </>
    );
 }

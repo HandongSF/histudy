@@ -118,7 +118,13 @@ function SortableBannerItem({
 
                   <div className="relative overflow-hidden rounded-xl border bg-muted/20">
                      <div className="flex h-56 items-center justify-center p-3 xl:h-full xl:min-h-[220px]">
-                        <img src={banner.imageUrl} alt={banner.label} className="h-full w-full object-contain" />
+                        <img
+                           src={banner.imageUrl}
+                           alt={banner.label}
+                           loading="lazy"
+                           decoding="async"
+                           className="h-full w-full object-contain"
+                        />
                      </div>
                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
                      <div className="absolute left-3 top-3 flex flex-wrap items-center gap-2">
@@ -441,6 +447,8 @@ export default function ManageBannerPage() {
                         <img
                            src={previewUrl}
                            alt="선택한 배너 미리보기"
+                           loading="lazy"
+                           decoding="async"
                            className="h-full w-full rounded-lg object-contain"
                         />
                      </div>
@@ -450,6 +458,8 @@ export default function ManageBannerPage() {
                            <img
                               src={banner.imageUrl}
                               alt={banner.label}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full rounded-lg object-contain"
                            />
                         </div>

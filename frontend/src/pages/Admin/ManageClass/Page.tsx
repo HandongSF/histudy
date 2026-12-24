@@ -1,5 +1,6 @@
 import { deleteCourse, searchCourses } from '@/apis/course';
 import { downloadCourseTemplate } from '@/apis/semester';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -14,6 +15,7 @@ import ClassRegisterButton from './components/ClassRegisterButton';
 
 export default function ManageClassPage() {
    const [searchTerm, setSearchTerm] = useState('');
+   const [coursePendingDelete, setCoursePendingDelete] = useState<Course | null>(null);
 
    const [debouncedSearchTerm] = useDebounce(searchTerm, 200);
 
@@ -28,12 +30,13 @@ export default function ManageClassPage() {
       return data.courses;
    }, [data]);
 
-   const handleDelete = async (course: Course) => {
-      const shouldDelete = window.confirm(`${course.name} (${course.code}) 수업을 삭제하시겠습니까?`);
-      if (!shouldDelete) return;
+   const handleConfirmDelete = async () => {
+      if (!coursePendingDelete) return;
+      const targetCourse = coursePendingDelete;
+      setCoursePendingDelete(null);
 
       try {
-         await removeCourse(course.id);
+         await removeCourse(targetCourse.id);
          toast.success('수업이 삭제되었습니다.');
       } catch (error) {
          toast.error(formatApiErrorMessage(error, '수업 삭제에 실패했습니다.'));
@@ -80,16 +83,26 @@ export default function ManageClassPage() {
                <ClassRegisterButton refetch={refetch} />
             </div>
          </div>
-         <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+         <search className="relative block">
+            <label htmlFor="course-search" className="sr-only">
+               과목명 검색
+            </label>
+            <Search
+               aria-hidden="true"
+               className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+            />
             <Input
-               type="text"
+               id="course-search"
+               type="search"
                placeholder="과목명 검색"
                value={searchTerm}
                onChange={(e) => setSearchTerm(e.target.value)}
+               autoCorrect="off"
+               spellCheck={false}
+               enterKeyHint="search"
                className="pl-10"
             />
-         </div>
+         </search>
 
          <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
             <Table>
@@ -104,7 +117,7 @@ export default function ManageClassPage() {
                <TableBody>
                   {courses.length > 0 ? (
                      courses.map((course) => (
-                        <TableRow key={course.id}>
+                        <TableRow key={course.id} className="content-auto-row">
                            <TableCell className="px-4 py-3 text-sm">{course.name}</TableCell>
                            <TableCell className="px-4 py-3 text-sm">{course.code}</TableCell>
                            <TableCell className="px-4 py-3 text-sm">{course.prof}</TableCell>
@@ -115,7 +128,7 @@ export default function ManageClassPage() {
                                  size="sm"
                                  aria-label={`${course.name} 삭제`}
                                  disabled={isDeleting || isFetching}
-                                 onClick={() => handleDelete(course)}
+                                 onClick={() => setCoursePendingDelete(course)}
                               >
                                  <Trash2 className="h-4 w-4" />
                                  삭제
@@ -133,6 +146,22 @@ export default function ManageClassPage() {
                </TableBody>
             </Table>
          </div>
+
+         <ConfirmDialog
+            open={coursePendingDelete !== null}
+            onOpenChange={(open) => {
+               if (!open) setCoursePendingDelete(null);
+            }}
+            title="수업 삭제"
+            description={
+               coursePendingDelete
+                  ? `${coursePendingDelete.name} (${coursePendingDelete.code}) 수업을 삭제하시겠습니까?`
+                  : undefined
+            }
+            confirmText="삭제"
+            variant="destructive"
+            onConfirm={handleConfirmDelete}
+         />
       </div>
    );
 }

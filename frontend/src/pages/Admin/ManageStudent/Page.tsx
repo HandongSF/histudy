@@ -1,4 +1,3 @@
-import * as xlsx from 'xlsx';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -86,8 +85,9 @@ export default function ManageStudentPage() {
       );
    }, [applicants, searchTerm]);
 
-   const handleExcelDownload = () => {
+   const handleExcelDownload = async () => {
       if (applicants) {
+         const xlsx = await import('xlsx');
          const sheetData = applicants.map((student) => ({
             ID: student.id,
             Name: student.name,
@@ -196,7 +196,7 @@ export default function ManageStudentPage() {
                            </TableRow>
                         ) : (
                            // 일반 모드
-                           <TableRow key={applicant.id}>
+                           <TableRow key={applicant.id} className="content-auto-row">
                               <TableCell>{applicant.group !== null ? `Group${applicant.group}` : '-'}</TableCell>
                               <TableCell>{applicant.name}</TableCell>
                               <TableCell>{applicant.sid}</TableCell>

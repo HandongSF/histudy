@@ -39,18 +39,16 @@ const BLOCK_TAG_NAMES = new Set([
    'UL',
 ]);
 
-let htmlTemplateElement: HTMLTemplateElement | null = null;
-
-function getHtmlTemplateElement() {
-   if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
-      return null;
+function parseHtmlBody(html: string): HTMLElement | null {
+   if (typeof Document !== 'undefined' && 'parseHTML' in Document) {
+      return (Document as unknown as { parseHTML: (input: string) => Document }).parseHTML(html).body;
    }
 
-   if (!htmlTemplateElement) {
-      htmlTemplateElement = document.createElement('template');
+   if (typeof DOMParser !== 'undefined') {
+      return new DOMParser().parseFromString(html, 'text/html').body;
    }
 
-   return htmlTemplateElement;
+   return null;
 }
 
 function getNodeText(node: ChildNode): string {
@@ -86,14 +84,12 @@ export function getReportContentCharacterCount(html: string): number {
       return 0;
    }
 
-   const template = getHtmlTemplateElement();
-   if (!template) {
+   const body = parseHtmlBody(html);
+   if (!body) {
       return html.replace(/<[^>]*>/g, '').length;
    }
 
-   template.innerHTML = html;
-
-   const text = Array.from(template.content.childNodes).map(getNodeText).join('');
+   const text = Array.from(body.childNodes).map(getNodeText).join('');
 
    return text.endsWith('\n') ? text.slice(0, -1).length : text.length;
 }

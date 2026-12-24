@@ -5,7 +5,7 @@ import { SimpleCourse } from '@/interface/course';
 import { Group } from '@/interface/group';
 import { GroupMemberWithStudyInfo, UnAssignedUser } from '@/interface/user';
 import { Check, Pencil, SearchIcon, XCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 
 const displayGroupText = (groupValue: number | null) => {
@@ -38,6 +38,7 @@ const GROUP_OPTIONS = [
 
 export default function GroupTable({ members, refetch, loading }: GroupTableProps) {
    const [editingMember, setEditingMember] = useState<EditUserRequest | null>(null);
+   const searchInputId = useId();
 
    const [searchTerm, setSearchTerm] = useState('');
 
@@ -75,24 +76,40 @@ export default function GroupTable({ members, refetch, loading }: GroupTableProp
 
    return (
       <div className="flex flex-col gap-4">
-         <div className="relative w-full sm:w-64">
-            <SearchIcon className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+         <search className="relative block w-full sm:w-64">
+            <label htmlFor={searchInputId} className="sr-only">
+               학생 이름, 학번, 이메일, 그룹 검색
+            </label>
+            <SearchIcon
+               aria-hidden="true"
+               className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
+               id={searchInputId}
                type="search"
                placeholder="학생 이름, 학번, 이메일, 그룹 검색"
+               autoCorrect="off"
+               spellCheck={false}
+               enterKeyHint="search"
                className="pl-8 w-full"
                value={searchTerm}
                onChange={(e) => setSearchTerm(e.target.value)}
             />
-         </div>
-         <div className="bg-white dark:bg-slate-800 border rounded-lg  h-[500px] overflow-y-auto">
+         </search>
+         <div
+            tabIndex={0}
+            role="region"
+            aria-label="그룹 매칭 테이블"
+            className="bg-white border rounded-lg h-[500px] overflow-auto focus-visible:outline-2 focus-visible:outline-ring"
+         >
             {loading ? (
                <div className="flex justify-center items-center h-full">
                   <SpinnerLoading />
                </div>
             ) : (
-               <table className=" w-full min-w-[1000px] text-sm text-left text-slate-500 dark:text-slate-400">
-                  <thead className=" border-b text-xs text-slate-700 dark:text-slate-300 uppercase bg-slate-50 dark:bg-slate-700">
+               <table className="w-full min-w-[1000px] text-sm text-left text-slate-500">
+                  <caption className="sr-only">그룹 매칭 목록</caption>
+                  <thead className="sticky top-0 z-10 border-b text-xs text-slate-700 uppercase bg-slate-50">
                      <tr>
                         <th scope="col" className="px-4 py-3 w-[12%]">
                            그룹
@@ -121,10 +138,8 @@ export default function GroupTable({ members, refetch, loading }: GroupTableProp
                      {filteredMembers.map((member) => (
                         <tr
                            key={member.id}
-                           className={`border-b dark:border-slate-700 ${
-                              editingMember?.sid === member.sid
-                                 ? 'bg-sky-100 dark:bg-sky-900/50'
-                                 : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/50'
+                           className={`content-auto-row border-b ${
+                              editingMember?.sid === member.sid ? 'bg-sky-100' : 'bg-white hover:bg-slate-50'
                            }`}
                         >
                            <td className="px-4 py-3 font-medium text-slate-900 dark:text-white whitespace-nowrap">
