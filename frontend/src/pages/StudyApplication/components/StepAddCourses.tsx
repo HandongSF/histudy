@@ -52,16 +52,26 @@ export function StepAddCourses({ selectedCourses, onUpdateCourses }: StepAddCour
             </CardDescription>
          </CardHeader>
 
-         <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+         <search className="relative block">
+            <label htmlFor="course-apply-search" className="sr-only">
+               과목명, 과목코드, 교수명 검색
+            </label>
+            <Search
+               aria-hidden="true"
+               className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+            />
             <Input
-               type="text"
+               id="course-apply-search"
+               type="search"
                placeholder="과목명, 과목코드, 교수명 검색..."
                value={searchTerm}
                onChange={(e) => setSearchTerm(e.target.value)}
+               autoCorrect="off"
+               spellCheck={false}
+               enterKeyHint="search"
                className="pl-10"
             />
-         </div>
+         </search>
 
          <ScrollArea className="h-[400px] border rounded-md p-1 bg-background">
             {filteredSearchResults && filteredSearchResults.length > 0 && (
@@ -70,10 +80,9 @@ export function StepAddCourses({ selectedCourses, onUpdateCourses }: StepAddCour
                      <li
                         key={course.id}
                         className="flex items-center justify-between p-2 hover:bg-muted rounded-md transition-colors"
-                        onClick={() => handleAddCourse(course)}
                      >
                         <div className="flex items-center space-x-3">
-                           <BookMarked className="h-6 w-6 text-primary flex-shrink-0" />
+                           <BookMarked aria-hidden="true" className="h-6 w-6 text-primary flex-shrink-0" />
                            <div>
                               <p className="font-medium text-sm">{course.name}</p>
                               <p className="text-xs text-muted-foreground">
@@ -81,8 +90,15 @@ export function StepAddCourses({ selectedCourses, onUpdateCourses }: StepAddCour
                               </p>
                            </div>
                         </div>
-                        <Button size="sm" variant="outline" disabled={selectedCourses.length >= MAX_COURSES}>
-                           <PlusCircle className="h-4 w-4 mr-1" /> 추가
+                        <Button
+                           type="button"
+                           size="sm"
+                           variant="outline"
+                           aria-label={`${course.name} 추가`}
+                           disabled={selectedCourses.length >= MAX_COURSES}
+                           onClick={() => handleAddCourse(course)}
+                        >
+                           <PlusCircle aria-hidden="true" className="h-4 w-4 mr-1" /> 추가
                         </Button>
                      </li>
                   ))}
@@ -99,7 +115,7 @@ export function StepAddCourses({ selectedCourses, onUpdateCourses }: StepAddCour
             <Card className="pt-0">
                <CardHeader className="pb-2 pt-4">
                   <CardTitle className="text-lg flex items-center">
-                     <BookOpen className="h-5 w-5 mr-2 text-primary" />
+                     <BookOpen aria-hidden="true" className="h-5 w-5 mr-2 text-primary" />
                      선택된 수업 ({selectedCourses.length}/{MAX_COURSES})
                   </CardTitle>
                </CardHeader>
@@ -107,24 +123,30 @@ export function StepAddCourses({ selectedCourses, onUpdateCourses }: StepAddCour
                   <ul className="space-y-3">
                      {selectedCourses.map((course) => (
                         <li
-                           onClick={() => handleRemoveCourse(course.id)}
                            key={course.id}
-                           className="flex items-center justify-between p-3 bg-secondary rounded-lg shadow-sm cursor-pointer "
+                           className="flex items-center justify-between p-3 bg-secondary rounded-lg shadow-sm"
                         >
                            <div className="flex items-center space-x-3">
-                              <BookMarked className="h-8 w-8 text-primary flex-shrink-0" />
+                              <BookMarked aria-hidden="true" className="h-8 w-8 text-primary flex-shrink-0" />
                               <div>
                                  <p className="font-semibold text-sm">{course.name}</p>
                                  <p className="text-xs text-muted-foreground flex items-center">
-                                    <Tag className="h-3 w-3 mr-1" /> {course.code}
+                                    <Tag aria-hidden="true" className="h-3 w-3 mr-1" /> {course.code}
                                  </p>
                                  <p className="text-xs text-muted-foreground flex items-center">
-                                    <UserCircle className="h-3 w-3 mr-1" /> {course.prof}
+                                    <UserCircle aria-hidden="true" className="h-3 w-3 mr-1" /> {course.prof}
                                  </p>
                               </div>
                            </div>
-                           <Button variant="ghost" size="icon" className="text-red-500 hover:text-red-600">
-                              <XCircle className="h-5 w-5" />
+                           <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${course.name} 제거`}
+                              className="text-red-500 hover:text-red-600"
+                              onClick={() => handleRemoveCourse(course.id)}
+                           >
+                              <XCircle aria-hidden="true" className="h-5 w-5" />
                            </Button>
                         </li>
                      ))}

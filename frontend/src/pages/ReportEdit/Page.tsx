@@ -403,6 +403,7 @@ export default function ReportEditPage() {
                                     type="file"
                                     ref={inputRef}
                                     accept="image/*"
+                                    aria-label="인증샷 파일 선택"
                                     className="hidden"
                                     onChange={onImageChange}
                                  />
@@ -434,7 +435,12 @@ export default function ReportEditPage() {
                                              type="button"
                                              variant="destructive"
                                              size="icon"
-                                             className="absolute top-1 right-1 h-6 w-6 opacity-70 group-hover:opacity-100"
+                                             aria-label={
+                                                isExistingImage
+                                                   ? `기존 이미지 ${index + 1} 삭제`
+                                                   : `새 이미지 ${index + 1} 삭제`
+                                             }
+                                             className="absolute top-1 right-1 h-7 w-7 opacity-80 group-hover:opacity-100 focus-visible:opacity-100"
                                              onClick={() => {
                                                 if (isExistingImage) {
                                                    // 기존 이미지 삭제

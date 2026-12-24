@@ -54,12 +54,12 @@ test('관리자가 수업 목록을 업로드하면 성공 토스트를 표시�
    await expect(
       page.getByText('다운로드 양식의 예시 행을 삭제하고 실제 수업 데이터만 남긴 뒤 업로드하세요.'),
    ).toHaveCount(0);
-   page.once('dialog', (dialog) => dialog.accept());
    await page.locator('input[type="file"]').setInputFiles({
       name: 'courses.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('title,code,prof\r\n자료구조,CSE201,김교수\r\n'),
    });
+   await page.getByRole('dialog').getByRole('button', { name: '등록' }).click();
 
    await expect(page.getByText('수업 목록을 성공적으로 불러왔습니다.')).toBeVisible();
 });
@@ -77,12 +77,12 @@ test('수업 목록 업로드가 실패하면 서버 오류 토스트를 표시�
    });
 
    await page.goto('/admin/manage-class');
-   page.once('dialog', (dialog) => dialog.accept());
    await page.locator('input[type="file"]').setInputFiles({
       name: 'courses.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,number,teacher\r\n자료구조,CSE201,김교수\r\n'),
    });
+   await page.getByRole('dialog').getByRole('button', { name: '등록' }).click();
 
    await expect(page.getByText('CSV 헤더는 title,code,prof 형식이어야 합니다.')).toBeVisible();
 });
@@ -127,8 +127,8 @@ test('관리자가 등록된 수업을 삭제하면 목록을 갱신한다', asy
    await page.goto('/admin/manage-class');
    await expect(page.getByRole('cell', { name: '자료구조', exact: true })).toBeVisible();
 
-   page.once('dialog', (dialog) => dialog.accept());
    await page.getByRole('button', { name: '자료구조 삭제' }).click();
+   await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
 
    await expect.poll(() => deletedCourseId).toBe(101);
    expect(deleteRequestMethod).toBe('DELETE');
@@ -168,8 +168,8 @@ test('삭제는 성공했지만 목록 갱신이 실패하면 결과를 구분�
    });
 
    await page.goto('/admin/manage-class');
-   page.once('dialog', (dialog) => dialog.accept());
    await page.getByRole('button', { name: '자료구조 삭제' }).click();
+   await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
 
    await expect(page.getByText('수업이 삭제되었습니다.')).toBeVisible();
    await expect(page.getByText('수업 목록 갱신에 실패했습니다. 새로고침해 주세요.')).toBeVisible({
@@ -212,8 +212,8 @@ test('삭제 후 목록을 다시 불러오는 동안 중복 삭제를 막는다
 
    await page.goto('/admin/manage-class');
    const deleteButton = page.getByRole('button', { name: '자료구조 삭제' });
-   page.once('dialog', (dialog) => dialog.accept());
    await deleteButton.click();
+   await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
 
    await expect.poll(() => courseRequestCount).toBe(2);
    await expect(deleteButton).toBeDisabled();
@@ -254,8 +254,8 @@ test('사용 중인 수업은 삭제하지 않고 API의 충돌 사유를 안내
    });
 
    await page.goto('/admin/manage-class');
-   page.once('dialog', (dialog) => dialog.accept());
    await page.getByRole('button', { name: '자료구조 삭제' }).click();
+   await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
 
    await expect(page.getByText('사용 중인 강의는 삭제할 수 없습니다.')).toBeVisible();
    await expect(page.getByRole('cell', { name: '자료구조', exact: true })).toBeVisible();

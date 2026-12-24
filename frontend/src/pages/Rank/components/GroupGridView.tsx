@@ -14,20 +14,24 @@ export default function GroupGridView({ studyGroups, setModalInfo }: GroupGridVi
    return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
          {studyGroups.map((group, idx) => (
-            <Card
-               key={group.id}
-               className="overflow-hidden hover:shadow-lg transition-shadow group py-0"
-               onClick={() => {
-                  setModalInfo(group);
-               }}
-            >
+            <Card key={group.id} className="overflow-hidden hover:shadow-lg transition-shadow group py-0">
                {/* 카드 전체를 감싸는 컨테이너 */}
                <div className="relative h-[280px]">
+                  <button
+                     type="button"
+                     onClick={() => setModalInfo(group)}
+                     aria-label={`Team ${group.id} 상세 정보 보기`}
+                     className="absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                  />
                   {/* 이미지 컨테이너 */}
                   <div className="absolute inset-0 z-0">
                      <img
-                        src={group.thumbnail ? addImagePrefix(group.thumbnail) : '/img/mainImg2.png'}
+                        src={group.thumbnail ? addImagePrefix(group.thumbnail) : '/img/mainImg2.jpg'}
                         alt={`${group.id} 팀 사진`}
+                        width={400}
+                        height={280}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                      />
 
@@ -43,29 +47,29 @@ export default function GroupGridView({ studyGroups, setModalInfo }: GroupGridVi
                   
                 `}
                         >
-                           <Trophy className="h-3 w-3 mr-1" />
+                           <Trophy aria-hidden="true" className="h-3 w-3 mr-1" />
                            {idx + 1}위
                         </Badge>
                      </div>
                   </div>
 
-                  {/* 정보 패널 - 호버 시 위로 슬라이드 */}
-                  <div className="absolute bottom-0 left-0 right-0 bg-white dark:bg-slate-900 p-4 transform translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-in-out">
+                  {/* 정보 패널 - 호버, 포커스, 터치 환경에서 표시 */}
+                  <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 bg-white p-4 transform translate-y-full group-hover:translate-y-0 group-focus-within:translate-y-0 [@media(hover:none)]:translate-y-0 transition-transform duration-300 ease-in-out">
                      <div className="flex justify-between items-center">
                         <h3 className="text-lg font-bold">{group.id}</h3>
                         <div className="flex items-center text-sm text-muted-foreground">
-                           <Users className="h-4 w-4 mr-1" />
+                           <Users aria-hidden="true" className="h-4 w-4 mr-1" />
                            <span>{group.members.length}명</span>
                         </div>
                      </div>
 
                      <div className="flex justify-between mt-2 text-sm">
                         <div className="flex items-center">
-                           <FileText className="h-4 w-4 mr-1 text-emerald-500" />
+                           <FileText aria-hidden="true" className="h-4 w-4 mr-1 text-emerald-500" />
                            <span>{group.reports}개</span>
                         </div>
                         <div className="flex items-center">
-                           <Clock className="h-4 w-4 mr-1 text-blue-500" />
+                           <Clock aria-hidden="true" className="h-4 w-4 mr-1 text-blue-500" />
                            <span>{group.totalMinutes}분</span>
                         </div>
                      </div>

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 import { studyEnroll, StudyEnrollResponse } from '@/apis/study';
@@ -22,7 +23,13 @@ export interface ApplicationData {
    semesterInfo: string;
 }
 
-const TOTAL_STEPS = 3;
+const STEPS = [
+   { step: 1, label: '친구 등록' },
+   { step: 2, label: '수업 등록' },
+   { step: 3, label: '확인 및 제출' },
+] as const;
+
+const TOTAL_STEPS = STEPS.length;
 
 interface StudyApplicationFormProps {
    currentSemesterInfo: string;
@@ -32,6 +39,8 @@ interface StudyApplicationFormProps {
 export function StudyApplicationForm({ currentSemesterInfo, myStudyApplication }: StudyApplicationFormProps) {
    const navigate = useNavigate();
    const [currentStep, setCurrentStep] = useState(1);
+   const hasMountedRef = useRef(false);
+   const stepPanelRef = useRef<HTMLDivElement>(null);
    const [applicationData, setApplicationData] = useState<ApplicationData>({
       friends: [],
       courses: [],
@@ -47,6 +56,14 @@ export function StudyApplicationForm({ currentSemesterInfo, myStudyApplication }
          });
       }
    }, [myStudyApplication, currentSemesterInfo]);
+
+   useEffect(() => {
+      if (!hasMountedRef.current) {
+         hasMountedRef.current = true;
+         return;
+      }
+      stepPanelRef.current?.focus();
+   }, [currentStep]);
 
    const handleClickNextStep = () => {
       if (currentStep < TOTAL_STEPS) {
@@ -96,25 +113,54 @@ export function StudyApplicationForm({ currentSemesterInfo, myStudyApplication }
    return (
       <Card className="p-0">
          <CardContent className="p-6">
-            <Progress value={progressValue} className="mb-8" />
-            {currentStep === 1 && (
-               <StepAddFriends selectedFriends={applicationData.friends} onUpdateFriends={updateFriends} />
-            )}
-            {currentStep === 2 && (
-               <StepAddCourses selectedCourses={applicationData.courses} onUpdateCourses={updateCourses} />
-            )}
-            {currentStep === 3 && (
-               <StepReviewSubmit applicationData={applicationData} onUpdateCoursesOrder={updateCourses} />
-            )}
+            <nav aria-label="스터디 신청 단계" className="mb-4">
+               <ol className="flex items-center justify-between text-xs sm:text-sm">
+                  {STEPS.map(({ step, label }) => {
+                     const isCurrent = currentStep === step;
+                     const isDone = currentStep > step;
+                     return (
+                        <li
+                           key={step}
+                           aria-current={isCurrent ? 'step' : undefined}
+                           className={cn(
+                              'flex items-center gap-1.5',
+                              isCurrent && 'font-semibold text-primary',
+                              isDone && 'text-muted-foreground',
+                              !isCurrent && !isDone && 'text-muted-foreground/70',
+                           )}
+                        >
+                           <span>
+                              {step}. {label}
+                           </span>
+                           {isDone && <span className="sr-only">(완료됨)</span>}
+                        </li>
+                     );
+                  })}
+               </ol>
+            </nav>
+            <Progress value={progressValue} aria-label="신청 진행률" className="mb-8" />
+            <div ref={stepPanelRef} tabIndex={-1} className="focus:outline-none">
+               {currentStep === 1 && (
+                  <StepAddFriends selectedFriends={applicationData.friends} onUpdateFriends={updateFriends} />
+               )}
+               {currentStep === 2 && (
+                  <StepAddCourses selectedCourses={applicationData.courses} onUpdateCourses={updateCourses} />
+               )}
+               {currentStep === 3 && (
+                  <StepReviewSubmit applicationData={applicationData} onUpdateCoursesOrder={updateCourses} />
+               )}
+            </div>
          </CardContent>
          <CardFooter className="flex justify-between p-6 border-t">
-            <Button variant="outline" onClick={handleClickPrevStep} disabled={currentStep === 1}>
+            <Button type="button" variant="outline" onClick={handleClickPrevStep} disabled={currentStep === 1}>
                이전
             </Button>
             {currentStep < TOTAL_STEPS ? (
-               <Button onClick={handleClickNextStep}>다음</Button>
+               <Button type="button" onClick={handleClickNextStep}>
+                  다음
+               </Button>
             ) : (
-               <Button onClick={handleSubmit} disabled={isLoading}>
+               <Button type="button" onClick={handleSubmit} disabled={isLoading}>
                   제출
                </Button>
             )}

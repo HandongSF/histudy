@@ -1,7 +1,9 @@
 import { readReportDetail } from '@/apis/manager';
 import { deleteReport } from '@/apis/report';
 
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { NoData } from '@/components/NoData';
+import { SanitizedHtml } from '@/components/SanitizedHtml';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +17,7 @@ import { getFormattedLocaleString } from '@/utils/DateFormat';
 import { formatApiErrorMessage } from '@/utils/apiError';
 import { addImagePrefix } from '@/utils/imagePrefix';
 import { ArrowLeft, BookOpen, Calendar, Clock, Edit, ImageIcon, Trash2, Users } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from 'react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -29,6 +31,7 @@ export default function ReportDetailPage() {
    const role = useHIStateValue(roleState);
 
    const isAdmin = useMemo(() => role === 'ADMIN', [role]);
+   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
    if (id === null) {
       navigate(-1);
@@ -55,20 +58,19 @@ export default function ReportDetailPage() {
 
    //TODO: 로딩 처리. 지금은 그냥 다 undefined 처리해버림
 
-   const handleDelete = async () => {
+   const handleConfirmDelete = async () => {
       if (!report) {
          return;
       }
-      if (window.confirm('정말 삭제하시겠습니까?')) {
-         // TODO: 매니저가 접근했을 때는 파라메터로 state 자체를 넣어줘야 작동하던데... 이거 수정필요
-         // 수정은 했는데 확인필요 (reportData.id 로 잘 수정한듯)
-         try {
-            await deleteReport(report.id);
-            toast.success('성공적으로 삭제되었습니다.');
-            navigate(-1);
-         } catch (error) {
-            toast.error(formatApiErrorMessage(error, '보고서 삭제에 실패했습니다.'));
-         }
+      setIsDeleteDialogOpen(false);
+      // TODO: 매니저가 접근했을 때는 파라메터로 state 자체를 넣어줘야 작동하던데... 이거 수정필요
+      // 수정은 했는데 확인필요 (reportData.id 로 잘 수정한듯)
+      try {
+         await deleteReport(report.id);
+         toast.success('성공적으로 삭제되었습니다.');
+         navigate(-1);
+      } catch (error) {
+         toast.error(formatApiErrorMessage(error, '보고서 삭제에 실패했습니다.'));
       }
    };
    const handleEdit = async () => {
@@ -124,7 +126,7 @@ export default function ReportDetailPage() {
                   <Button
                      variant="destructive"
                      size="sm"
-                     onClick={handleDelete}
+                     onClick={() => setIsDeleteDialogOpen(true)}
                      className="flex items-center gap-1.5 px-2.5"
                   >
                      <Trash2 className="h-3.5 w-3.5" />
@@ -200,10 +202,7 @@ export default function ReportDetailPage() {
                </CardHeader>
                <CardContent className="p-4 pt-0 ">
                   <div className="prose prose-sm max-w-none rounded-md min-h-[200px] border px-4 py-3">
-                     <div
-                        dangerouslySetInnerHTML={{ __html: report?.content || '' }}
-                        className="prose dark:prose-invert"
-                     />
+                     <SanitizedHtml html={report?.content || ''} className="prose" />
                   </div>
                </CardContent>
             </Card>
@@ -219,10 +218,12 @@ export default function ReportDetailPage() {
                <CardContent className="p-4 pt-0 ">
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                      {report?.images.map((image) => (
-                        <div key={image.id} className="relative group aspect-w-4 aspect-h-3">
+                        <div key={image.id} className="relative group aspect-4/3 overflow-hidden rounded-md">
                            <img
                               src={addImagePrefix(image.url)}
                               alt={`인증 사진 ${image.id}`}
+                              loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover rounded-md border hover:shadow-md transition-shadow cursor-pointer"
                            />
                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-md" />
@@ -232,6 +233,15 @@ export default function ReportDetailPage() {
                </CardContent>
             </Card>
          </div>
+         <ConfirmDialog
+            open={isDeleteDialogOpen}
+            onOpenChange={setIsDeleteDialogOpen}
+            title="보고서 삭제"
+            description="정말 삭제하시겠습니까?"
+            confirmText="삭제"
+            variant="destructive"
+            onConfirm={handleConfirmDelete}
+         />
       </div>
    );
 }

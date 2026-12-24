@@ -46,6 +46,7 @@ export default function HomePage() {
 
    return (
       <div className="flex flex-col min-h-screen bg-muted/40">
+         <h1 className="sr-only">HIStudy 홈</h1>
          <div className="min-h-screen ">
             <div className="container mx-auto py-8 px-4 flex flex-col gap-8">
                <div className="w-full rounded-lg h-[350px] bg-gradient-to-r from-blue-100 to-blue-200 flex items-center justify-center relative overflow-hidden">
@@ -67,12 +68,16 @@ export default function HomePage() {
                      />
                   ) : banners && banners.length > 0 ? (
                      <EmblaCarousel className="h-full w-full">
-                        {banners.map((banner) => {
+                        {banners.map((banner, index) => {
                            const safeRedirectUrl = getSafeExternalUrl(banner.redirectUrl);
+                           const isPrimaryBanner = index === 0;
                            const image = (
                               <img
                                  src={banner.imageUrl}
                                  alt={getBannerAltText(banner)}
+                                 loading={isPrimaryBanner ? 'eager' : 'lazy'}
+                                 fetchPriority={isPrimaryBanner ? 'high' : 'low'}
+                                 decoding="async"
                                  className="relative z-10 h-full w-full object-cover"
                                  draggable={false}
                               />
@@ -130,9 +135,9 @@ export default function HomePage() {
                      스터디 활동 현황
                   </h2>
 
-                  <main className="flex-1 container mx-auto">
+                  <div className="flex-1 container mx-auto">
                      <StatsDashboard />
-                  </main>
+                  </div>
                </section>
             </div>
          </div>

@@ -1,4 +1,3 @@
-import * as xlsx from 'xlsx';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,8 +31,9 @@ export default function ManageStudyPage() {
       });
    }, [activities, searchTerm]);
 
-   const handleExcelDownload = () => {
+   const handleExcelDownload = async () => {
       if (activities) {
+         const xlsx = await import('xlsx');
          const sheetData = activities.flatMap((group) =>
             group.members.map((member) => ({
                Group: group.group,

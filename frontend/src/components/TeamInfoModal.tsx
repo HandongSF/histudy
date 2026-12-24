@@ -21,9 +21,11 @@ export default function TeamInfoModal({ selectedTeam, closeModal }: TeamInfoModa
       >
          <DialogContent
             showCloseButton={false}
-            className="p-0 bg-white dark:bg-slate-800 shadow-xl rounded-lg max-w-2xl w-[90vw] sm:w-full overflow-hidden flex flex-col max-h-[90vh]"
+            className="p-0 bg-white shadow-xl rounded-lg max-w-2xl w-[90vw] sm:w-full overflow-hidden flex flex-col max-h-[90dvh] overscroll-contain"
          >
-            <DialogTitle className="hidden">Team Info</DialogTitle>
+            <DialogTitle className="sr-only">
+               {selectedTeam ? `Team ${selectedTeam.id} 상세 정보` : '팀 상세 정보'}
+            </DialogTitle>
             {selectedTeam && (
                <>
                   <div className="relative w-full aspect-[16/9] sm:aspect-video">
@@ -31,8 +33,8 @@ export default function TeamInfoModal({ selectedTeam, closeModal }: TeamInfoModa
                         <img
                            src={addImagePrefix(selectedTeam.thumbnail)}
                            alt={`${selectedTeam.id} 상세 이미지`}
-                           style={{ objectFit: 'cover' }}
-                           className="rounded-t-lg"
+                           decoding="async"
+                           className="w-full h-full object-cover rounded-t-lg"
                         />
                      ) : (
                         <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center rounded-t-lg">

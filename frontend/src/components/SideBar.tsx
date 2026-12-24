@@ -224,7 +224,7 @@ export function CommonSidebar() {
                                     'group-data-[collapsible=icon]:ml-[-12px]',
                                  )}
                               >
-                                 <Link to={item.href}>
+                                 <Link to={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
                                     <item.icon className="size-5 shrink-0" />
                                     <span className="truncate text-sm font-medium">{item.name}</span>
                                  </Link>
@@ -241,25 +241,25 @@ export function CommonSidebar() {
             <SidebarFooter className="p-3 border-t space-y-2">
                <SidebarMenu>
                   <SidebarMenuItem>
-                     <Link to="https://forms.gle/aLLsFtDBcMHqX9eQA" target="_blank">
-                        <SidebarMenuButton
-                           tooltip={{
-                              children: '피드백 보내기',
-                              side: 'right',
-                              align: 'center',
-                              className: 'bg-foreground text-background',
-                           }}
-                           className={cn(
-                              'h-10 justify-start gap-3 px-3 hover:bg-sidebar-accent',
-                              // collapse 시 왼쪽 마진 12px 감소시켜서 아이콘 위치 조정
-                              'group-data-[collapsible=icon]:ml-[-12px]',
-                           )}
-                        >
+                     <SidebarMenuButton
+                        asChild
+                        tooltip={{
+                           children: '피드백 보내기',
+                           side: 'right',
+                           align: 'center',
+                           className: 'bg-foreground text-background',
+                        }}
+                        className={cn(
+                           'h-10 justify-start gap-3 px-3 hover:bg-sidebar-accent',
+                           // collapse 시 왼쪽 마진 12px 감소시켜서 아이콘 위치 조정
+                           'group-data-[collapsible=icon]:ml-[-12px]',
+                        )}
+                     >
+                        <a href="https://forms.gle/aLLsFtDBcMHqX9eQA" target="_blank" rel="noopener noreferrer">
                            <LifeBuoy className="size-5 shrink-0" />
-
                            <span className="truncate text-sm font-medium">피드백</span>
-                        </SidebarMenuButton>
-                     </Link>
+                        </a>
+                     </SidebarMenuButton>
                   </SidebarMenuItem>
 
                   <SidebarMenuItem>

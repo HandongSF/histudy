@@ -45,7 +45,7 @@ export function ErrorElement() {
    };
 
    const { title, description } = getErrorMessage();
-   const isDevelopment = process.env.NODE_ENV === 'development';
+   const isDevelopment = import.meta.env.DEV;
 
    return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50">

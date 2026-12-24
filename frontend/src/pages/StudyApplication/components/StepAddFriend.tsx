@@ -52,16 +52,26 @@ export function StepAddFriends({ selectedFriends, onUpdateFriends }: StepAddFrie
             </CardDescription>
          </CardHeader>
 
-         <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+         <search className="relative block">
+            <label htmlFor="friend-search" className="sr-only">
+               친구 이름, 학번, 이메일 검색
+            </label>
+            <Search
+               aria-hidden="true"
+               className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground"
+            />
             <Input
-               type="text"
+               id="friend-search"
+               type="search"
                placeholder="친구 이름, 학번, 이메일 검색..."
                value={searchTerm}
                onChange={(e) => setSearchTerm(e.target.value)}
+               autoCorrect="off"
+               spellCheck={false}
+               enterKeyHint="search"
                className="pl-10"
             />
-         </div>
+         </search>
 
          <ScrollArea className="h-[400px] border rounded-md p-1 bg-background relative">
             {filteredSearchResults && filteredSearchResults.length > 0 && (
@@ -70,7 +80,6 @@ export function StepAddFriends({ selectedFriends, onUpdateFriends }: StepAddFrie
                      <li
                         key={friend.sid + '_' + idx}
                         className="flex items-center justify-between p-2 hover:bg-muted rounded-md transition-colors"
-                        onClick={() => handleAddFriend(friend)}
                      >
                         <div className="flex items-center space-x-3">
                            <Avatar className="h-8 w-8">
@@ -81,8 +90,15 @@ export function StepAddFriends({ selectedFriends, onUpdateFriends }: StepAddFrie
                               <p className="text-xs text-muted-foreground">{friend.sid}</p>
                            </div>
                         </div>
-                        <Button size="sm" variant="outline" disabled={selectedFriends.length >= MAX_FRIENDS}>
-                           <UserPlus className="h-4 w-4 mr-1" /> 추가
+                        <Button
+                           type="button"
+                           size="sm"
+                           variant="outline"
+                           aria-label={`${friend.name} 추가`}
+                           disabled={selectedFriends.length >= MAX_FRIENDS}
+                           onClick={() => handleAddFriend(friend)}
+                        >
+                           <UserPlus aria-hidden="true" className="h-4 w-4 mr-1" /> 추가
                         </Button>
                      </li>
                   ))}
@@ -99,7 +115,7 @@ export function StepAddFriends({ selectedFriends, onUpdateFriends }: StepAddFrie
             <Card className="pt-0">
                <CardHeader className="pb-2 pt-4">
                   <CardTitle className="text-lg flex items-center">
-                     <Users className="h-5 w-5 mr-2 text-primary" />
+                     <Users aria-hidden="true" className="h-5 w-5 mr-2 text-primary" />
                      선택된 친구 ({selectedFriends.length}/{MAX_FRIENDS})
                   </CardTitle>
                </CardHeader>
@@ -108,8 +124,7 @@ export function StepAddFriends({ selectedFriends, onUpdateFriends }: StepAddFrie
                      {selectedFriends.map((friend) => (
                         <li
                            key={friend.id}
-                           className="flex items-center justify-between p-3 bg-secondary rounded-lg shadow-sm cursor-pointer"
-                           onClick={() => handleRemoveFriend(friend.id)}
+                           className="flex items-center justify-between p-3 bg-secondary rounded-lg shadow-sm"
                         >
                            <div className="flex items-center space-x-3">
                               <Avatar className="h-10 w-10">
@@ -118,12 +133,19 @@ export function StepAddFriends({ selectedFriends, onUpdateFriends }: StepAddFrie
                               <div>
                                  <p className="font-semibold text-sm">{friend.name}</p>
                                  <p className="text-xs text-muted-foreground flex items-center">
-                                    <Fingerprint className="h-3 w-3 mr-1" /> {friend.sid}
+                                    <Fingerprint aria-hidden="true" className="h-3 w-3 mr-1" /> {friend.sid}
                                  </p>
                               </div>
                            </div>
-                           <Button variant="ghost" size="icon" className="text-red-500 hover:text-red-600">
-                              <XCircle className="" />
+                           <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`${friend.name} 제거`}
+                              className="text-red-500 hover:text-red-600"
+                              onClick={() => handleRemoveFriend(friend.id)}
+                           >
+                              <XCircle aria-hidden="true" />
                            </Button>
                         </li>
                      ))}

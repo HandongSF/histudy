@@ -48,7 +48,7 @@ export default function ProfilePage() {
                <CardHeader className="pb-4">
                   <div className="flex items-center gap-4">
                      <Avatar className="h-20 w-20 border-2 border-primary/10">
-                        <AvatarImage src={'/img/default-profile.png'} alt={userInfo.name} />
+                        <AvatarImage src="/img/default-profile.jpg" alt={userInfo.name} />
                         <AvatarFallback className="text-2xl bg-primary/10">{userInfo.name.charAt(0)}</AvatarFallback>
                      </Avatar>
                      <div>

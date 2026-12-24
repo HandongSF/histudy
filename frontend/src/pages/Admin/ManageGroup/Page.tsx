@@ -31,29 +31,35 @@ export default function MatchedGroupListPage() {
    }, [ungroups]);
    return (
       <div className="min-h-screen p-4 sm:p-8 space-y-8">
-         <header className="text-2xl">매칭된 그룹 목록</header>
+         <h1 className="text-2xl font-bold">스터디 그룹 매칭 관리</h1>
 
-         <GroupTable
-            groups={groups}
-            loading={groupsLoading}
-            refetch={() => {
-               void groupsRefetch();
-               void ungroupsRefetch();
-            }}
-            members={flatGroups}
-         />
+         <section className="space-y-4">
+            <h2 className="text-xl font-semibold">매칭된 그룹 목록</h2>
 
-         <header className="text-2xl">미매칭 학생 목록</header>
+            <GroupTable
+               groups={groups}
+               loading={groupsLoading}
+               refetch={() => {
+                  void groupsRefetch();
+                  void ungroupsRefetch();
+               }}
+               members={flatGroups}
+            />
+         </section>
 
-         <GroupTable
-            groups={groups}
-            loading={ungroupsLoading}
-            refetch={() => {
-               void groupsRefetch();
-               void ungroupsRefetch();
-            }}
-            members={flatUngroups}
-         />
+         <section className="space-y-4">
+            <h2 className="text-xl font-semibold">미매칭 학생 목록</h2>
+
+            <GroupTable
+               groups={groups}
+               loading={ungroupsLoading}
+               refetch={() => {
+                  void groupsRefetch();
+                  void ungroupsRefetch();
+               }}
+               members={flatUngroups}
+            />
+         </section>
       </div>
    );
 }

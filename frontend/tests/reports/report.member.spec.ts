@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const imageDirPath = path.join(__dirname, '../../public/img');
+const imageDirPath = path.join(__dirname, '../fixtures/img');
 
 function formatMinutesToHoursAndMinutes(totalMinutes: string | number): string {
    const minutes = typeof totalMinutes === 'string' ? parseInt(totalMinutes, 10) : totalMinutes;
@@ -154,12 +154,8 @@ async function expectReportDetail(page: Page, draft: ReportDraft, studyInfo: Sel
 }
 
 async function deleteReportAndExpectRemoved(page: Page, title: string) {
-   page.once('dialog', async (dialog) => {
-      console.log('Dialog message:', dialog.message());
-      await dialog.accept();
-   });
-
    await page.getByRole('button', { name: '삭제' }).click();
+   await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
    await page.waitForURL((url) => url.pathname === paths.reports.root, { timeout: 10000 });
    await expect(reportTitleCell(page, title)).toHaveCount(0, { timeout: 10000 });
 }

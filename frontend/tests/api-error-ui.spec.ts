@@ -43,8 +43,8 @@ test('관리자 작업의 5xx 오류는 사용자에게 errorId를 안내한다'
 
    // when
    await page.goto('/admin/manage-class');
-   page.once('dialog', (dialog) => dialog.accept());
    await page.getByRole('button', { name: '자료구조 삭제' }).click();
+   await page.getByRole('dialog').getByRole('button', { name: '삭제' }).click();
 
    // then
    await expect(page.getByText('서버 내부 오류가 발생했습니다. (오류 ID: error-456)', { exact: true })).toBeVisible();
