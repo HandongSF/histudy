@@ -12,6 +12,7 @@ import { readReportDetail } from '@/apis/manager';
 import { ImageUploadApi as ImageUploadToServer } from '@/apis/rank';
 import { modifyReport } from '@/apis/report';
 import { getMyTeamUsers } from '@/apis/users';
+import { AuthImage } from '@/components/AuthImage';
 import { NoData } from '@/components/NoData';
 import { WaveLoading } from '@/components/WaveLoading';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -424,7 +425,7 @@ export default function ReportEditPage() {
 
                                     return (
                                        <div key={`image-${index}`} className="relative group aspect-square">
-                                          <img
+                                          <AuthImage
                                              src={url}
                                              alt={
                                                 isExistingImage ? `기존 이미지 ${index + 1}` : `새 이미지 ${index + 1}`

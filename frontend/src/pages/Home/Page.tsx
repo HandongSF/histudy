@@ -4,11 +4,14 @@ import { getAllTeamsForRank } from '@/apis/rank';
 import { NoData } from '@/components/NoData';
 import TeamInfoModal from '@/components/TeamInfoModal';
 import { WaveLoading } from '@/components/WaveLoading';
+import { useHIStateValue } from '@/hooks/HIState';
 import { PublicBanner } from '@/interface/banner';
 import { Team } from '@/interface/teams';
+import GroupSummaryGridView from '@/pages/Home/components/GroupSummaryGridView';
 import GroupGridView from '@/pages/Rank/components/GroupGridView';
+import { roleState } from '@/store/HISAtom';
 import { Trophy } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from 'react-query';
 import StatsDashboard from './components/activity-dashboard';
 import SignUpDialog from '@/components/SignUpDialog';
@@ -17,7 +20,10 @@ import { getBannerAltText, getSafeExternalUrl } from '@/utils/banner';
 import EmblaCarousel from './components/EmblaCarousel';
 
 export default function HomePage() {
-   const { data, isLoading } = useQuery(['AllTeamRanks'], getAllTeamsForRank, {
+   const role = useHIStateValue(roleState);
+   const isLoggedIn = role !== 'NONUSER';
+
+   const { data, isLoading } = useQuery(['AllTeamRanks', isLoggedIn], () => getAllTeamsForRank(isLoggedIn), {
       cacheTime: 10 * 60 * 1000,
       refetchOnWindowFocus: false,
    });
@@ -31,6 +37,12 @@ export default function HomePage() {
       refetchOnWindowFocus: false,
    });
    const [modalInfo, setModalInfo] = useState<Team | null>(null);
+
+   useEffect(() => {
+      if (!isLoggedIn) {
+         setModalInfo(null);
+      }
+   }, [isLoggedIn]);
 
    const teams = useMemo(() => {
       if (!data) return [];
@@ -121,12 +133,14 @@ export default function HomePage() {
 
                   {teams.length === 0 ? (
                      <NoData title="현재 그룹이 없습니다" description="현재 스터디 그룹이 없습니다." />
-                  ) : (
+                  ) : isLoggedIn ? (
                      <>
                         <TeamInfoModal selectedTeam={modalInfo} closeModal={() => setModalInfo(null)} />
 
                         <GroupGridView studyGroups={teams.slice(0, 3) || []} setModalInfo={setModalInfo} />
                      </>
+                  ) : (
+                     <GroupSummaryGridView studyGroups={teams.slice(0, 3)} />
                   )}
                </section>
 

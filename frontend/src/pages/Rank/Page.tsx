@@ -3,23 +3,36 @@ import { NoData } from '@/components/NoData';
 import TeamInfoModal from '@/components/TeamInfoModal';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WaveLoading } from '@/components/WaveLoading';
+import { useHIStateValue } from '@/hooks/HIState';
 import { Team } from '@/interface/teams';
 import GroupGridView from '@/pages/Rank/components/GroupGridView';
 import { GroupListView } from '@/pages/Rank/components/GroupListView';
+import { roleState } from '@/store/HISAtom';
 import { maskName } from '@/utils/masking';
 import { LayoutGrid, List } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from 'react-query';
 
 export default function RankPage() {
-   const [view, setView] = useState('list');
+   const role = useHIStateValue(roleState);
+   const isLoggedIn = role !== 'NONUSER';
+   const [view, setView] = useState<'grid' | 'list'>('list');
 
-   const { data, isLoading } = useQuery(['AllTeamRanks'], getAllTeamsForRank, {
+   const { data, isLoading } = useQuery(['AllTeamRanks', isLoggedIn], () => getAllTeamsForRank(isLoggedIn), {
       cacheTime: 10 * 60 * 1000,
       refetchOnWindowFocus: false,
    });
 
    const [modalInfo, setModalInfo] = useState<Team | null>(null);
+
+   useEffect(() => {
+      if (!isLoggedIn) {
+         setView('list');
+         setModalInfo(null);
+      }
+   }, [isLoggedIn]);
+
+   const activeView = isLoggedIn ? view : 'list';
 
    const teams = useMemo(() => {
       if (!data) return [];
@@ -36,7 +49,7 @@ export default function RankPage() {
 
    return (
       <>
-         <TeamInfoModal selectedTeam={modalInfo} closeModal={() => setModalInfo(null)} />
+         {isLoggedIn && <TeamInfoModal selectedTeam={modalInfo} closeModal={() => setModalInfo(null)} />}
          <div className="min-h-screen ">
             <div className="container mx-auto py-8 px-4">
                <header className="mb-8">
@@ -46,18 +59,20 @@ export default function RankPage() {
 
                <div className="flex justify-between items-center mb-6">
                   <div className="text-sm text-muted-foreground">총 {teams.length}개 그룹</div>
-                  <Tabs defaultValue={view} onValueChange={(v) => setView(v as 'grid' | 'list')}>
-                     <TabsList>
-                        <TabsTrigger value="grid" className="flex items-center gap-2">
-                           <LayoutGrid className="h-4 w-4" />
-                           <span className="hidden sm:inline">그리드 뷰</span>
-                        </TabsTrigger>
-                        <TabsTrigger value="list" className="flex items-center gap-2">
-                           <List className="h-4 w-4" />
-                           <span className="hidden sm:inline">리스트 뷰</span>
-                        </TabsTrigger>
-                     </TabsList>
-                  </Tabs>
+                  {isLoggedIn && (
+                     <Tabs value={activeView} onValueChange={(v) => setView(v as 'grid' | 'list')}>
+                        <TabsList>
+                           <TabsTrigger value="grid" className="flex items-center gap-2">
+                              <LayoutGrid className="h-4 w-4" />
+                              <span className="hidden sm:inline">그리드 뷰</span>
+                           </TabsTrigger>
+                           <TabsTrigger value="list" className="flex items-center gap-2">
+                              <List className="h-4 w-4" />
+                              <span className="hidden sm:inline">리스트 뷰</span>
+                           </TabsTrigger>
+                        </TabsList>
+                     </Tabs>
+                  )}
                </div>
 
                {/* 랭킹 순위 테이블 */}
@@ -65,7 +80,7 @@ export default function RankPage() {
                   <NoData title="데이터가 없습니다" description="아직 표시할 데이터가 없습니다." />
                ) : (
                   <>
-                     {view === 'grid' ? (
+                     {activeView === 'grid' ? (
                         <GroupGridView studyGroups={teams} setModalInfo={setModalInfo} />
                      ) : (
                         <GroupListView studyGroups={teams} />

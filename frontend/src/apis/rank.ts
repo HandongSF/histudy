@@ -3,9 +3,18 @@ import axiosInstance from '../utils/axiosInstance';
 import { Teams } from '../interface/teams';
 import { BACKEND_BASE_URL } from '@/const/endpoints';
 
-export const getAllTeamsForRank = async (): Promise<Teams> => {
+export const getPublicTeamsForRank = async (): Promise<Teams> => {
    const response = await axiosInstance.get(`/api/public/teams`);
    return response.data;
+};
+
+export const getAuthenticatedTeamsForRank = async (): Promise<Teams> => {
+   const response = await axiosInstance.get(`/api/ranks`);
+   return response.data;
+};
+
+export const getAllTeamsForRank = async (isLoggedIn = false): Promise<Teams> => {
+   return isLoggedIn ? getAuthenticatedTeamsForRank() : getPublicTeamsForRank();
 };
 
 export const ImageUploadApi = async (reportIdOr: number | null, formData: FormData) => {
