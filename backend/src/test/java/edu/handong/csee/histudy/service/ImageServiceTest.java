@@ -99,7 +99,7 @@ class ImageServiceTest {
         imageService.getImagePaths("member@histudy.com", multipartFile, Optional.empty());
 
     // Then
-    assertThat(result).startsWith("https://histudy.handong.edu/images/reports/");
+    assertThat(result).startsWith("https://histudy.handong.edu/api/images/reports/");
     try (var reportFiles = Files.list(tempDir.resolve("reports"))) {
       assertThat(reportFiles.toList()).hasSize(1);
     }
@@ -189,7 +189,7 @@ class ImageServiceTest {
             "member@histudy.com", multipartFile, Optional.of(report.getStudyReportId()));
 
     // Then
-    assertThat(result).isEqualTo("https://histudy.handong.edu/images/reports/existing.png");
+    assertThat(result).isEqualTo("https://histudy.handong.edu/api/images/reports/existing.png");
     try (var reportFiles = Files.list(tempDir.resolve("reports"))) {
       assertThat(reportFiles.toList()).hasSize(1);
     }
@@ -250,6 +250,139 @@ class ImageServiceTest {
     assertThatThrownBy(
             () -> imageService.getImagePaths("member@histudy.com", multipartFile, Optional.empty()))
         .isInstanceOf(NoCurrentTermFoundException.class);
+  }
+
+  @Test
+  void reports_폴더의_보고서이미지를_조회하면_리소스와_미디어타입을_반환한다() throws Exception {
+    // given
+    Files.createDirectories(tempDir.resolve("reports"));
+    Files.write(tempDir.resolve("reports/sample.webp"), pngBytes);
+
+    // when
+    Optional<ImageService.ReportImageResource> result = imageService.loadReportImage("sample.webp");
+
+    // then
+    assertThat(result).isPresent();
+    assertThat(result.get().mediaType().toString()).isEqualTo("image/webp");
+    assertThat(result.get().resource().contentLength()).isEqualTo(pngBytes.length);
+  }
+
+  @Test
+  void 레거시_루트경로의_보고서이미지도_조회할수있다() throws Exception {
+    // given
+    Files.write(tempDir.resolve("legacy.png"), pngBytes);
+
+    // when
+    Optional<ImageService.ReportImageResource> result = imageService.loadReportImage("legacy.png");
+
+    // then
+    assertThat(result).isPresent();
+    assertThat(result.get().mediaType().toString()).isEqualTo("image/png");
+    assertThat(result.get().resource().contentLength()).isEqualTo(pngBytes.length);
+  }
+
+  @Test
+  void 배너이미지나_경로탈출_파일명은_보고서이미지로_조회할수없다() throws Exception {
+    // given
+    Files.createDirectories(tempDir.resolve("banner"));
+    Files.write(tempDir.resolve("banner/promo.png"), pngBytes);
+    Files.write(tempDir.resolve("secret.png"), pngBytes);
+
+    // when then
+    assertThat(imageService.loadReportImage("promo.png")).isEmpty();
+    assertThat(imageService.loadReportImage("banner/promo.png")).isEmpty();
+    assertThat(imageService.loadReportImage("../secret.png")).isEmpty();
+    assertThat(imageService.loadReportImage("..\\secret.png")).isEmpty();
+    assertThat(imageService.loadReportImage("..")).isEmpty();
+    assertThat(imageService.loadReportImage("missing.png")).isEmpty();
+  }
+
+  @Test
+  void 이미지가_아닌_파일과_심볼릭링크는_보고서이미지로_조회할수없다() throws Exception {
+    // given
+    Path reportsDir = Files.createDirectories(tempDir.resolve("reports"));
+    Files.writeString(tempDir.resolve("application-prod.yml"), "secret: value");
+    Files.writeString(reportsDir.resolve("notes.txt"), "not an image");
+    Path outsideImage = Files.createTempFile("outside-", ".png");
+    Files.write(outsideImage, pngBytes);
+    Path symlinkInReports = reportsDir.resolve("link.png");
+    Files.createSymbolicLink(symlinkInReports, outsideImage);
+    Path symlinkInRoot = tempDir.resolve("root-link.png");
+    Files.createSymbolicLink(symlinkInRoot, outsideImage);
+
+    // when then
+    try {
+      assertThat(imageService.loadReportImage("application-prod.yml")).isEmpty();
+      assertThat(imageService.loadReportImage("notes.txt")).isEmpty();
+      assertThat(imageService.loadReportImage("link.png")).isEmpty();
+      assertThat(imageService.loadReportImage("root-link.png")).isEmpty();
+    } finally {
+      Files.deleteIfExists(outsideImage);
+    }
+  }
+
+  @Test
+  void 기존_로컬_이미지파일이_없어도_동일이미지_비교는_예외없이_새파일을_저장한다() throws Exception {
+    // given
+    academicTermRepository.save(currentTerm);
+    User member = userRepository.save(memberUser);
+    StudyApplicant applicant =
+        StudyApplicant.of(currentTerm, member, List.of(), List.of(commonCourse));
+    StudyGroup group = studyGroupRepository.save(StudyGroup.of(7, currentTerm, List.of(applicant)));
+    StudyReport report =
+        studyReportRepository.save(
+            StudyReport.builder()
+                .title("1주차")
+                .content("첫 모임")
+                .totalMinutes(90)
+                .studyGroup(group)
+                .participants(List.of(member))
+                .images(List.of("reports/missing.png"))
+                .courses(List.of(commonCourse))
+                .build());
+    MockMultipartFile multipartFile =
+        new MockMultipartFile("image", "report.png", "image/png", pngBytes);
+
+    // when
+    String result =
+        imageService.getImagePaths(
+            "member@histudy.com", multipartFile, Optional.of(report.getStudyReportId()));
+
+    // then
+    assertThat(result).startsWith("https://histudy.handong.edu/api/images/reports/");
+    assertThat(result).doesNotEndWith("/missing.png");
+  }
+
+  @Test
+  void 레거시_루트경로의_동일이미지도_재사용한다() throws Exception {
+    // given
+    academicTermRepository.save(currentTerm);
+    User member = userRepository.save(memberUser);
+    StudyApplicant applicant =
+        StudyApplicant.of(currentTerm, member, List.of(), List.of(commonCourse));
+    StudyGroup group = studyGroupRepository.save(StudyGroup.of(7, currentTerm, List.of(applicant)));
+    Files.write(tempDir.resolve("legacy.png"), pngBytes);
+    StudyReport report =
+        studyReportRepository.save(
+            StudyReport.builder()
+                .title("1주차")
+                .content("첫 모임")
+                .totalMinutes(90)
+                .studyGroup(group)
+                .participants(List.of(member))
+                .images(List.of("reports/legacy.png"))
+                .courses(List.of(commonCourse))
+                .build());
+    MockMultipartFile multipartFile =
+        new MockMultipartFile("image", "report.png", "image/png", pngBytes);
+
+    // when
+    String result =
+        imageService.getImagePaths(
+            "member@histudy.com", multipartFile, Optional.of(report.getStudyReportId()));
+
+    // then
+    assertThat(result).isEqualTo("https://histudy.handong.edu/api/images/reports/legacy.png");
   }
 
   private byte[] createPngBytes() {

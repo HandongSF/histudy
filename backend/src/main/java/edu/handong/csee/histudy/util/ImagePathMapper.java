@@ -3,6 +3,7 @@ package edu.handong.csee.histudy.util;
 import static edu.handong.csee.histudy.util.ImageDirectories.BANNER;
 import static edu.handong.csee.histudy.util.ImageDirectories.LEGACY_REPORTS_BASE_PATH;
 import static edu.handong.csee.histudy.util.ImageDirectories.REPORTS;
+import static edu.handong.csee.histudy.util.ImageDirectories.REPORT_IMAGE_API_PATH;
 
 import edu.handong.csee.histudy.domain.ReportImage;
 import java.net.URI;
@@ -53,7 +54,14 @@ public class ImagePathMapper {
     }
 
     String normalized = normalizeLocalPath(pathname);
-    return origin + ensureTrailingSlash(imageBasePath) + normalized;
+    String baseOrigin = stripTrailingSlash(origin);
+    if (normalized.startsWith(BANNER)) {
+      return baseOrigin + ensureTrailingSlash(imageBasePath) + normalized;
+    }
+
+    String filename =
+        normalized.startsWith(REPORTS) ? normalized.substring(REPORTS.length()) : normalized;
+    return baseOrigin + REPORT_IMAGE_API_PATH + filename;
   }
 
   private String extractFilename(String pathname) {
@@ -68,21 +76,40 @@ public class ImagePathMapper {
 
   private String normalizeLocalPath(String pathname) {
     String path = pathname.trim();
+    String reportApiPrefixNoLeadingSlash = stripLeadingSlash(REPORT_IMAGE_API_PATH);
 
     if (path.startsWith("http://") || path.startsWith("https://")) {
-      String sameOriginBase = origin + ensureTrailingSlash(imageBasePath);
+      String sameOriginReportApiBase = stripTrailingSlash(origin) + REPORT_IMAGE_API_PATH;
+      if (path.startsWith(sameOriginReportApiBase)) {
+        return REPORTS
+            + extractLastSegment(
+                stripQueryAndFragment(path.substring(sameOriginReportApiBase.length())));
+      }
+
+      String sameOriginBase = stripTrailingSlash(origin) + ensureTrailingSlash(imageBasePath);
       if (path.startsWith(sameOriginBase)) {
-        path = path.substring(sameOriginBase.length());
+        path = stripQueryAndFragment(path.substring(sameOriginBase.length()));
       } else {
         try {
           path = URI.create(path).getPath();
         } catch (IllegalArgumentException e) {
-          return extractLastSegment(path);
+          return extractLastSegment(stripQueryAndFragment(path));
         }
       }
     }
 
-    path = stripLeadingSlash(path);
+    path = stripLeadingSlash(stripQueryAndFragment(path));
+
+    if (path.startsWith(reportApiPrefixNoLeadingSlash)) {
+      return REPORTS + extractLastSegment(path.substring(reportApiPrefixNoLeadingSlash.length()));
+    }
+
+    int embeddedReportApiIndex = path.indexOf(REPORT_IMAGE_API_PATH);
+    if (embeddedReportApiIndex >= 0) {
+      return REPORTS
+          + extractLastSegment(
+              path.substring(embeddedReportApiIndex + REPORT_IMAGE_API_PATH.length()));
+    }
 
     String basePath = stripSlashes(imageBasePath);
     if (!basePath.isBlank() && path.startsWith(basePath + "/")) {
@@ -100,6 +127,19 @@ public class ImagePathMapper {
     return path.contains("/") ? extractLastSegment(path) : path;
   }
 
+  private String stripQueryAndFragment(String path) {
+    int queryIndex = path.indexOf('?');
+    int fragmentIndex = path.indexOf('#');
+    int cutIndex = path.length();
+    if (queryIndex >= 0) {
+      cutIndex = Math.min(cutIndex, queryIndex);
+    }
+    if (fragmentIndex >= 0) {
+      cutIndex = Math.min(cutIndex, fragmentIndex);
+    }
+    return path.substring(0, cutIndex);
+  }
+
   private String extractLastSegment(String path) {
     int lastIndex = path.lastIndexOf('/');
     return (lastIndex >= 0) ? path.substring(lastIndex + 1) : path;
@@ -110,6 +150,13 @@ public class ImagePathMapper {
       return "/";
     }
     return path.endsWith("/") ? path : path + "/";
+  }
+
+  private String stripTrailingSlash(String path) {
+    if (path == null || path.isBlank()) {
+      return "";
+    }
+    return path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
   }
 
   private String stripLeadingSlash(String path) {

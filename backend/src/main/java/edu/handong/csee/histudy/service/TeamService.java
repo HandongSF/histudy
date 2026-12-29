@@ -91,7 +91,15 @@ public class TeamService {
         .toList();
   }
 
+  public TeamRankDto getPublicTeams() {
+    return getTeamRanks(false);
+  }
+
   public TeamRankDto getAllTeams() {
+    return getTeamRanks(true);
+  }
+
+  private TeamRankDto getTeamRanks(boolean includeThumbnail) {
     AcademicTerm currentTerm =
         academicTermRepository.findCurrentSemester().orElseThrow(NoCurrentTermFoundException::new);
     List<StudyGroup> currentStudyGroups = studyGroupRepository.findAllByAcademicTerm(currentTerm);
@@ -103,16 +111,19 @@ public class TeamService {
                   List<StudyReport> reports =
                       studyReportRepository.findAllByStudyGroupOrderByCreatedDateDesc(group);
 
-                  String path =
-                      reports.stream()
-                          .findFirst()
-                          .flatMap(
-                              report ->
-                                  report.getImages().stream()
-                                      .max(Comparator.comparing(ReportImage::getCreatedDate))
-                                      .map(ReportImage::getPath))
-                          .orElse(null);
-                  String fullPath = imagePathMapper.getFullPath(path);
+                  String fullPath = null;
+                  if (includeThumbnail) {
+                    String path =
+                        reports.stream()
+                            .findFirst()
+                            .flatMap(
+                                report ->
+                                    report.getImages().stream()
+                                        .max(Comparator.comparing(ReportImage::getCreatedDate))
+                                        .map(ReportImage::getPath))
+                            .orElse(null);
+                    fullPath = imagePathMapper.getFullPath(path);
+                  }
 
                   return new TeamRankDto.TeamInfo(group, reports, fullPath);
                 })

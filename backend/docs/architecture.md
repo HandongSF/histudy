@@ -83,6 +83,8 @@
 컨트롤러는 다음 엔드포인트 계열로 나뉩니다.
 
 - `PublicController`: `/api/public/**`
+- `RankController`: `/api/ranks`
+- `ReportImageController`: `/api/images/reports/{filename}`
 - `AuthController`: `/api/auth/**`
 - `UserController`: `/api/users`, `/api/v2/users`, `/api/users/me`, `/api/v2/users/me/forms`
 - `ApplyFormController`: `/api/forms`, `/api/v2/forms`
@@ -95,14 +97,14 @@
 
 ## 이미지와 정적 리소스
 
-- 리소스 URL은 `WebConfig.addResourceHandlers`로 연결합니다.
-- 저장 위치와 공개 경로는 다음 설정으로 정의합니다.
+- 정적 리소스 URL은 `WebConfig.addResourceHandlers`로 연결하며, 공개 정적 서빙은 배너 전용(`/images/banner/**`)으로 제한됩니다.
+- 보고서 이미지는 인증 인터셉터가 적용되는 `ReportImageController`(`GET /api/images/reports/{filename}`)를 통해 로그인한 사용자(`USER`, `MEMBER`, `ADMIN`)에게만 제공됩니다.
+- 저장 위치와 공개 배너 기준 경로는 다음 설정으로 정의합니다.
   - `custom.resource.location`
-  - `custom.resource.path-pattern`
   - `custom.resource.path`
-- `ImageService`는 리포트 이미지를 담당합니다.
+- `ImageService`는 리포트 이미지 업로드 및 인증 조회(경로 탈출 방지, 레거시 루트 경로 폴백)를 담당합니다.
 - `BannerService`는 배너 이미지와 순서를 담당합니다.
-- `ImagePathMapper`는 저장 경로와 공개용 전체 경로를 변환하는 기준 유틸리티입니다.
+- `ImagePathMapper`는 저장 경로를 배너용 공개 정적 경로(`/images/banner/...`)와 보고서용 인증 API 경로(`/api/images/reports/...`)로 변환합니다.
 
 ## 테스트 구조
 

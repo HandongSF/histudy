@@ -118,7 +118,7 @@ class ReportServiceTest {
             "첫 모임",
             90L,
             List.of(savedParticipantUser.getUserId()),
-            List.of("https://histudy.handong.edu/images/reports/report1.png"),
+            List.of("https://histudy.handong.edu/api/images/reports/report1.png"),
             List.of(savedPrimaryCourse.getCourseId()));
 
     // When
@@ -136,7 +136,7 @@ class ReportServiceTest {
         .containsExactly("reports/report1.png");
     assertThat(result.getImages()).hasSize(1);
     assertThat(result.getImages().get(0).getUrl())
-        .isEqualTo("https://histudy.handong.edu/images/reports/report1.png");
+        .isEqualTo("https://histudy.handong.edu/api/images/reports/report1.png");
   }
 
   @Test

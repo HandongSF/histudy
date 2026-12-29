@@ -25,7 +25,7 @@ public class PublicController {
 
   @GetMapping("/teams")
   public TeamRankDto getTeams() {
-    return teamService.getAllTeams();
+    return teamService.getPublicTeams();
   }
 
   @GetMapping("/activity")

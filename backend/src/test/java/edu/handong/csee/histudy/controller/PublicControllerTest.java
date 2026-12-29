@@ -41,12 +41,13 @@ class PublicControllerTest {
   @Test
   void 공개그룹목록조회시_성공() throws Exception {
     TeamRankDto teamRankDto = new TeamRankDto(List.of());
-    when(teamService.getAllTeams()).thenReturn(teamRankDto);
+    when(teamService.getPublicTeams()).thenReturn(teamRankDto);
 
     mockMvc
         .perform(get("/api/public/teams"))
         .andExpect(status().isOk())
         .andExpect(content().contentType("application/json;charset=UTF-8"));
+    verify(teamService).getPublicTeams();
   }
 
   @Test
