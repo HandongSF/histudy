@@ -2,6 +2,7 @@ package edu.handong.csee.histudy.config;
 
 import edu.handong.csee.histudy.interceptor.AuthenticationInterceptor;
 import edu.handong.csee.histudy.service.JwtService;
+import edu.handong.csee.histudy.util.ImageDirectories;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -25,8 +26,8 @@ public class WebConfig implements WebMvcConfigurer {
   @Value("${custom.path-patterns.include}")
   private String[] includePathPatterns;
 
-  @Value("${custom.resource.path-pattern}")
-  private String imageBasePathPattern;
+  @Value("${custom.resource.path}")
+  private String imageBasePath;
 
   @Value("${custom.resource.location}")
   private String imageBaseLocation;
@@ -51,8 +52,19 @@ public class WebConfig implements WebMvcConfigurer {
 
   @Override
   public void addResourceHandlers(ResourceHandlerRegistry registry) {
+    String normalizedPath = ensureLeadingAndTrailingSlash(imageBasePath);
+    String normalizedLocation = ensureTrailingSlash(imageBaseLocation);
     registry
-        .addResourceHandler(imageBasePathPattern)
-        .addResourceLocations("file://" + imageBaseLocation);
+        .addResourceHandler(normalizedPath + ImageDirectories.BANNER + "**")
+        .addResourceLocations("file://" + normalizedLocation + ImageDirectories.BANNER);
+  }
+
+  private String ensureLeadingAndTrailingSlash(String path) {
+    String withLeading = path.startsWith("/") ? path : "/" + path;
+    return ensureTrailingSlash(withLeading);
+  }
+
+  private String ensureTrailingSlash(String path) {
+    return path.endsWith("/") ? path : path + "/";
   }
 }

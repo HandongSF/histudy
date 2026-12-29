@@ -219,7 +219,58 @@ class TeamServiceTest {
     assertThat(result.getTeams().get(0).getId()).isEqualTo(2);
     assertThat(result.getTeams().get(0).getTotalMinutes()).isEqualTo(180);
     assertThat(result.getTeams().get(0).getThumbnail())
-        .isEqualTo("https://histudy.handong.edu/images/reports/two.png");
+        .isEqualTo("https://histudy.handong.edu/api/images/reports/two.png");
+  }
+
+  @Test
+  void 공개_그룹_랭킹을_조회하면_정렬과_통계는_유지하되_썸네일은_제외한다() {
+    // given
+    academicTermRepository.save(currentTerm);
+    Course course = commonCourse;
+    User savedTeamOneUser = userRepository.save(teamOneUser);
+    User savedTeamTwoUser = userRepository.save(teamTwoUser);
+    StudyApplicant applicantOne =
+        StudyApplicant.of(currentTerm, savedTeamOneUser, List.of(), List.of(course));
+    StudyApplicant applicantTwo =
+        StudyApplicant.of(currentTerm, savedTeamTwoUser, List.of(), List.of(course));
+    studyApplicantRepository.saveAll(List.of(applicantOne, applicantTwo));
+    StudyGroup groupOne =
+        studyGroupRepository.save(StudyGroup.of(1, currentTerm, List.of(applicantOne)));
+    StudyGroup groupTwo =
+        studyGroupRepository.save(StudyGroup.of(2, currentTerm, List.of(applicantTwo)));
+    studyReportRepository.save(
+        StudyReport.builder()
+            .title("A")
+            .content("A")
+            .totalMinutes(60)
+            .studyGroup(groupOne)
+            .participants(List.of(savedTeamOneUser))
+            .images(List.of("reports/one.png"))
+            .courses(List.of(course))
+            .build());
+    studyReportRepository.save(
+        StudyReport.builder()
+            .title("B")
+            .content("B")
+            .totalMinutes(180)
+            .studyGroup(groupTwo)
+            .participants(List.of(savedTeamTwoUser))
+            .images(List.of("reports/two.png"))
+            .courses(List.of(course))
+            .build());
+
+    // when
+    TeamRankDto result = teamService.getPublicTeams();
+
+    // then
+    assertThat(result.getTeams()).hasSize(2);
+    assertThat(result.getTeams()).extracting(TeamRankDto.TeamInfo::getId).containsExactly(2, 1);
+    assertThat(result.getTeams())
+        .extracting(TeamRankDto.TeamInfo::getTotalMinutes)
+        .containsExactly(180L, 60L);
+    assertThat(result.getTeams())
+        .extracting(TeamRankDto.TeamInfo::getThumbnail)
+        .containsOnlyNulls();
   }
 
   @Test

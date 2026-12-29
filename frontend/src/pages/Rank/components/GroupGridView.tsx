@@ -1,8 +1,8 @@
+import { AuthImage } from '@/components/AuthImage';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Clock, FileText, Trophy, Users } from 'lucide-react';
 import { Team } from '@/interface/teams';
-import { addImagePrefix } from '@/utils/imagePrefix';
 
 interface GroupGridViewProps {
    studyGroups: Team[];
@@ -25,8 +25,9 @@ export default function GroupGridView({ studyGroups, setModalInfo }: GroupGridVi
                   />
                   {/* 이미지 컨테이너 */}
                   <div className="absolute inset-0 z-0">
-                     <img
-                        src={group.thumbnail ? addImagePrefix(group.thumbnail) : '/img/mainImg2.jpg'}
+                     <AuthImage
+                        src={group.thumbnail}
+                        fallbackSrc="/img/mainImg2.jpg"
                         alt={`${group.id} 팀 사진`}
                         width={400}
                         height={280}

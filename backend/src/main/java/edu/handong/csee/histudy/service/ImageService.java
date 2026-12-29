@@ -18,14 +18,20 @@ import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.io.IOUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,6 +51,42 @@ public class ImageService {
 
   private final ImagePathMapper imagePathMapper;
   private final StudyGroupRepository studyGroupRepository;
+
+  public record ReportImageResource(Resource resource, MediaType mediaType) {}
+
+  @Transactional(readOnly = true)
+  public Optional<ReportImageResource> loadReportImage(String filename) {
+    if (!isSafeSingleFilename(filename)) {
+      return Optional.empty();
+    }
+
+    Optional<MediaType> mediaTypeOr = resolveImageMediaType(filename);
+    if (mediaTypeOr.isEmpty()) {
+      return Optional.empty();
+    }
+
+    Path basePath;
+    try {
+      basePath = Path.of(imageBaseLocation).toRealPath();
+    } catch (IOException e) {
+      return Optional.empty();
+    }
+
+    Path reportsDir = basePath.resolve(REPORTS).normalize();
+    Optional<Path> reportFile = resolveContainedRegularFile(reportsDir, filename);
+    if (reportFile.isPresent()) {
+      return Optional.of(
+          new ReportImageResource(new FileSystemResource(reportFile.get()), mediaTypeOr.get()));
+    }
+
+    Optional<Path> legacyFile = resolveContainedRegularFile(basePath, filename);
+    if (legacyFile.isPresent()) {
+      return Optional.of(
+          new ReportImageResource(new FileSystemResource(legacyFile.get()), mediaTypeOr.get()));
+    }
+
+    return Optional.empty();
+  }
 
   public String getImagePaths(
       String email, MultipartFile imageAsFormData, Optional<Long> reportIdOr) {
@@ -113,14 +155,89 @@ public class ImageService {
         .filter(
             path -> {
               try {
-                return (isUrl(path))
-                    ? contentMatches(src, new URL(path))
-                    : contentMatches(src, Path.of(imageBaseLocation + path));
+                if (isUrl(path)) {
+                  return contentMatches(src, new URL(path));
+                }
+                return resolveLocalReportFile(path)
+                    .map(resolved -> contentMatches(src, resolved))
+                    .orElse(false);
               } catch (MalformedURLException e) {
                 throw new RuntimeException(e);
               }
             })
         .findAny();
+  }
+
+  private Optional<Path> resolveLocalReportFile(String storedPath) {
+    if (storedPath == null || storedPath.isBlank()) {
+      return Optional.empty();
+    }
+
+    Path basePath;
+    try {
+      basePath = Path.of(imageBaseLocation).toRealPath();
+    } catch (IOException e) {
+      return Optional.empty();
+    }
+
+    Path directCandidate = basePath.resolve(storedPath).normalize();
+    if (directCandidate.startsWith(basePath)
+        && Files.isRegularFile(directCandidate, LinkOption.NOFOLLOW_LINKS)) {
+      try {
+        Path realDirect = directCandidate.toRealPath();
+        if (realDirect.startsWith(basePath)) {
+          return Optional.of(realDirect);
+        }
+      } catch (IOException e) {
+        return Optional.empty();
+      }
+    }
+
+    if (storedPath.startsWith(REPORTS)) {
+      String filename = storedPath.substring(REPORTS.length());
+      if (isSafeSingleFilename(filename)) {
+        return resolveContainedRegularFile(basePath, filename);
+      }
+    }
+
+    return Optional.empty();
+  }
+
+  private Optional<Path> resolveContainedRegularFile(Path directory, String filename) {
+    try {
+      if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+        return Optional.empty();
+      }
+      Path realDir = directory.toRealPath();
+      Path candidate = realDir.resolve(filename).normalize();
+      if (!Objects.equals(candidate.getParent(), realDir)
+          || !Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) {
+        return Optional.empty();
+      }
+      Path realCandidate = candidate.toRealPath();
+      return Objects.equals(realCandidate.getParent(), realDir)
+          ? Optional.of(realCandidate)
+          : Optional.empty();
+    } catch (IOException e) {
+      return Optional.empty();
+    }
+  }
+
+  private boolean isSafeSingleFilename(String filename) {
+    return filename != null
+        && !filename.isBlank()
+        && !filename.contains("/")
+        && !filename.contains("\\")
+        && !filename.contains("..")
+        && filename.indexOf('\0') < 0;
+  }
+
+  private Optional<MediaType> resolveImageMediaType(String filename) {
+    if (filename.toLowerCase(Locale.ROOT).endsWith(".webp")) {
+      return Optional.of(MediaType.parseMediaType("image/webp"));
+    }
+    return MediaTypeFactory.getMediaType(filename)
+        .filter(mediaType -> "image".equals(mediaType.getType()));
   }
 
   private boolean contentMatches(MultipartFile src, Path targetPath) {

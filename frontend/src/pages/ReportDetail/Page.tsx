@@ -1,6 +1,7 @@
 import { readReportDetail } from '@/apis/manager';
 import { deleteReport } from '@/apis/report';
 
+import { AuthImage } from '@/components/AuthImage';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { NoData } from '@/components/NoData';
 import { SanitizedHtml } from '@/components/SanitizedHtml';
@@ -15,7 +16,6 @@ import { SimpleUser } from '@/interface/user';
 import { roleState } from '@/store/HISAtom';
 import { getFormattedLocaleString } from '@/utils/DateFormat';
 import { formatApiErrorMessage } from '@/utils/apiError';
-import { addImagePrefix } from '@/utils/imagePrefix';
 import { ArrowLeft, BookOpen, Calendar, Clock, Edit, ImageIcon, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useQuery } from 'react-query';
@@ -219,8 +219,8 @@ export default function ReportDetailPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                      {report?.images.map((image) => (
                         <div key={image.id} className="relative group aspect-4/3 overflow-hidden rounded-md">
-                           <img
-                              src={addImagePrefix(image.url)}
+                           <AuthImage
+                              src={image.url}
                               alt={`인증 사진 ${image.id}`}
                               loading="lazy"
                               decoding="async"

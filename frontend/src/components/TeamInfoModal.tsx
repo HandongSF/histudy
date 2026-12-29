@@ -1,8 +1,8 @@
 import { Clock, FileText, Square, Users, X } from 'lucide-react';
+import { AuthImage } from './AuthImage';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 import { Team } from '@/interface/teams';
-import { addImagePrefix } from '@/utils/imagePrefix';
 
 interface TeamInfoModalProps {
    selectedTeam: Team | null;
@@ -29,18 +29,17 @@ export default function TeamInfoModal({ selectedTeam, closeModal }: TeamInfoModa
             {selectedTeam && (
                <>
                   <div className="relative w-full aspect-[16/9] sm:aspect-video">
-                     {selectedTeam.thumbnail ? (
-                        <img
-                           src={addImagePrefix(selectedTeam.thumbnail)}
-                           alt={`${selectedTeam.id} 상세 이미지`}
-                           decoding="async"
-                           className="w-full h-full object-cover rounded-t-lg"
-                        />
-                     ) : (
-                        <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center rounded-t-lg">
-                           <p className="text-slate-500 dark:text-slate-400">이미지 없음</p>
-                        </div>
-                     )}
+                     <AuthImage
+                        src={selectedTeam.thumbnail}
+                        alt={`${selectedTeam.id} 상세 이미지`}
+                        decoding="async"
+                        className="w-full h-full object-cover rounded-t-lg"
+                        fallback={
+                           <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center rounded-t-lg">
+                              <p className="text-slate-500 dark:text-slate-400">이미지 없음</p>
+                           </div>
+                        }
+                     />
                      {/* 닫기 버튼: 이미지 우측 상단에 위치 */}
                      <Button
                         variant="ghost"

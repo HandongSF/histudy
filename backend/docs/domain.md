@@ -66,10 +66,13 @@ JWT 인터셉터가 요청에 claims를 넣은 뒤, 컨트롤러가 `Role.isAuth
 - 이미지 업로드는 리포트 생성/수정 전에 `/api/team/reports/image` 또는 `/api/team/reports/{reportId}/image`로 수행됩니다.
 - 기존 리포트에 대해 업로드할 때 `ImageService`는 바이너리 내용 비교로 재사용 가능한 이미지를 찾고, 동일하면 기존 이미지 경로를 반환합니다.
 - 그룹 멤버는 현재 학기에 자신이 속한 그룹의 리포트만 조회·수정·삭제하고, 해당 리포트의 이미지 경로만 재사용할 수 있습니다. 관리자는 운영 조회를 위해 그룹 제한 없이 리포트 상세를 조회할 수 있습니다.
-- 리포트 DTO는 `ImagePathMapper`를 통해 전체 이미지 경로를 노출하고, 영속 계층은 상대 경로를 저장합니다.
+- 리포트 DTO는 `ImagePathMapper`를 통해 보고서 이미지 인증 API 경로(`/api/images/reports/{filename}`)를 노출하고, 영속 계층은 상대 경로(`reports/{filename}` 또는 레거시 파일명)를 저장합니다.
+- 보고서 이미지는 개인정보(얼굴 사진 등) 보호를 위해 로그인한 사용자(`USER`, `MEMBER`, `ADMIN`)만 조회할 수 있습니다. 배너 이미지는 `/images/banner/**`로 공개 서빙됩니다.
 
 ## 조회 노출 규칙
 
 - `/api/public/**`는 의도적으로 인증 없이 공개됩니다.
+- `/api/public/teams`는 집계 지표와 마스킹 전 그룹 정보를 반환하되 `thumbnail`은 항상 `null`로 비웁니다.
+- `/api/ranks`는 로그인한 사용자에게만 최신 보고서 썸네일 URL을 포함한 그룹 랭킹을 제공합니다.
 - `/api/v2/users`, `/api/v2/users/me/forms`는 기존 사용자 조회 경로와 함께 제공되는 마스킹 안전 조회 변형입니다.
 - 팀 멤버 조회는 `UserMeWithMasking` DTO를 사용해 멤버 대상 그룹 뷰를 구성합니다.
